@@ -1,0 +1,41 @@
+# The "before" measurement, sized for a laptop.
+#
+# Runs on CPU rather than Apple MPS. That is a measurement decision, not a
+# performance one -- MPS is roughly 5x faster here but shares memory and
+# scheduling with the window server, and measured throughput on this machine
+# swung by 3x depending on ambient system activity. CPU held to 1.04x drift
+# and 1.21x spread over the same probe. See docs/adr/0001-mps-not-a-benchmark-target.md.
+#
+# Arrival rates bracket the measured single-stream capacity of roughly
+# 0.29 requests/second for this workload. Sweeping through that knee is what
+# makes serialisation visible: below it the queue stays empty, above it TTFT
+# grows without bound while throughput flattens.
+#
+# This is a development baseline. GPU numbers come from m1_baseline.yaml.
+name: m1_baseline_laptop
+description: >
+  Stock HuggingFace generate() on CPU under Poisson arrivals, swept through
+  the saturation point. Requests serialise, so load turns into queueing delay
+  rather than throughput. Establishes the "before" number that the
+  continuous-batching engine in M5 must beat.
+
+mode: open_loop
+repeats: 2
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+    overrides:
+      device: cpu
+
+workloads: [laptop]
+
+# Around and beyond the measured ~0.29 req/s capacity.
+request_rates: [0.1, 0.2, 0.3, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 200
+
+baseline_engine: hf-baseline

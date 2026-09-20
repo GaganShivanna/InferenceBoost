@@ -1,0 +1,31 @@
+# The "before" measurement.
+#
+# Stock HuggingFace generate(), no batching, swept across arrival rates. The
+# expected shape of the result is that TTFT degrades sharply as the rate rises
+# while output throughput stays flat, because requests serialise. Every later
+# milestone is judged against this run.
+name: m1_baseline
+description: >
+  Stock HuggingFace generate() under Poisson arrivals. Serialised by
+  construction, so rising load turns into queueing delay rather than
+  throughput. This is the baseline the continuous-batching engine must beat.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+
+workloads: [short]
+
+# Requests per second. `inf` sends the whole workload at once to find the
+# saturation point.
+request_rates: [1, 2, 4, 8, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

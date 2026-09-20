@@ -1,0 +1,23 @@
+# Heterogeneous lengths, which is what real traffic looks like.
+#
+# This is the workload that punishes naive static batching: a batch runs until
+# its longest member finishes, so mixed output lengths waste compute on
+# padding. The gap between this and `short` is the clearest evidence for
+# continuous batching.
+name: mixed
+num_requests: 64
+warmup_requests: 4
+input_len:
+  kind: lognormal
+  value: 256
+  sigma: 0.8
+  high: 1536
+output_len:
+  kind: lognormal
+  value: 128
+  sigma: 0.9
+  high: 512
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: Lognormal in/out lengths. Exposes head-of-line blocking.

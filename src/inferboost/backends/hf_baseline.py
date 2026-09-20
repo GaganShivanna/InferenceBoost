@@ -21,7 +21,7 @@ import logging
 import queue
 import threading
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 from transformers.generation.streamers import BaseStreamer
@@ -31,6 +31,9 @@ from inferboost.config import AppConfig
 from inferboost.device import detect, synchronize
 from inferboost.models.loader import LoadedModel, load_model
 from inferboost.types import FinishReason, GenerationRequest, TokenEvent, now
+
+if TYPE_CHECKING:
+    from transformers import PreTrainedTokenizerBase
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +112,10 @@ class HFBaselineBackend(InferenceBackend):
                 "backend used before start(); call start() or use it as a context manager"
             )
         return self._model
+
+    @property
+    def tokenizer(self) -> PreTrainedTokenizerBase:
+        return self.model.tokenizer
 
     async def start(self) -> None:
         async with self._locks.get("start"):
@@ -244,15 +251,12 @@ class HFBaselineBackend(InferenceBackend):
                 if hit_stop:
                     break
         finally:
-            # Drain so the producer thread never blocks, then join it. Without
-            # this an early break (client disconnect, stop string) would leak a
-            # thread holding the GPU for the rest of the benchmark.
-            while worker.is_alive():
-                try:
-                    streamer.queue.get(timeout=0.05)
-                except queue.Empty:
-                    continue
-            worker.join()
+            # Join so an early exit (client disconnect, stop string) cannot
+            # leave a generation thread holding the device. The queue is
+            # unbounded, so the producer never blocks on put() and there is
+            # nothing to drain. Joining off-loop matters: doing it inline
+            # stalls every other coroutine for the length of the join.
+            await asyncio.to_thread(worker.join)
 
         if errors:
             raise errors[0]

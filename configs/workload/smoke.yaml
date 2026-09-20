@@ -1,0 +1,14 @@
+# Tiny workload for tests and CI. Not a measurement.
+name: smoke
+num_requests: 4
+warmup_requests: 1
+input_len:
+  kind: fixed
+  value: 16
+output_len:
+  kind: fixed
+  value: 8
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: Exercises the harness end to end in under a second.

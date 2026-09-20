@@ -17,9 +17,12 @@ import importlib
 from collections.abc import AsyncIterator, Callable
 from typing import TYPE_CHECKING
 
+from inferboost.device import DeviceCapabilities
 from inferboost.types import GenerationRequest, GenerationResult, RequestMetrics, TokenEvent, now
 
 if TYPE_CHECKING:
+    from transformers import PreTrainedTokenizerBase
+
     from inferboost.config import AppConfig
 
 
@@ -28,6 +31,22 @@ class InferenceBackend(abc.ABC):
 
     #: Short identifier recorded in manifests and report tables.
     name: str = "unnamed"
+
+    #: Device the backend resolved to. Part of the interface because the
+    #: benchmark harness records it in every manifest, and a run whose device
+    #: is unknown cannot be compared against anything.
+    caps: DeviceCapabilities
+
+    @property
+    @abc.abstractmethod
+    def tokenizer(self) -> PreTrainedTokenizerBase:
+        """Tokenizer for this backend's model.
+
+        Exposed on the interface because workload construction needs exact
+        token counts, and the harness must not reach into a backend's
+        internals to get them -- vLLM and TensorRT backends hold their
+        tokenizer somewhere quite different from ours.
+        """
 
     @abc.abstractmethod
     async def start(self) -> None:

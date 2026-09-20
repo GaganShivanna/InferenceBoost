@@ -1,0 +1,15 @@
+# Long prompt, short answer: retrieval and summarisation shaped.
+# Prefill-bound, so batching helps less and prefill chunking matters more.
+name: long
+num_requests: 32
+warmup_requests: 4
+input_len:
+  kind: fixed
+  value: 1024
+output_len:
+  kind: fixed
+  value: 32
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: 1024 in / 32 out, fixed. Prefill-dominated.

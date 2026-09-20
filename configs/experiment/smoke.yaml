@@ -1,0 +1,26 @@
+# Harness smoke test. Runs on CPU with the tiny model in a few seconds.
+#
+# This exists so the benchmark machinery cannot rot silently between GPU
+# sessions; it asserts the pipeline produces a valid report, never that any
+# particular number is good.
+name: smoke
+description: Two-cell matrix on the tiny model. Validates the harness, not the engine.
+
+mode: open_loop
+repeats: 2
+seed: 0
+
+engines:
+  - name: hf-tiny
+    configs: [tiny]
+    overrides:
+      backend: hf
+
+workloads: [smoke]
+request_rates: [4, inf]
+
+sla:
+  ttft_ms: 5000
+  tpot_ms: 1000
+
+baseline_engine: hf-tiny

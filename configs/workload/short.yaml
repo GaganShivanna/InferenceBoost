@@ -1,0 +1,15 @@
+# Short prompt, short answer: the chat-completion case.
+# Decode-bound, so this is where continuous batching should help most.
+name: short
+num_requests: 64
+warmup_requests: 4
+input_len:
+  kind: fixed
+  value: 128
+output_len:
+  kind: fixed
+  value: 128
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: 128 in / 128 out, fixed. Decode-dominated.

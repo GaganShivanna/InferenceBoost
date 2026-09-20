@@ -1,0 +1,18 @@
+# Laptop-scale version of `short`.
+#
+# Same shape as the real workload -- fixed lengths, decode-dominated -- but
+# sized so a full matrix finishes in about ten minutes on a CPU instead of
+# hours. Use `short` for anything reported as a GPU result.
+name: laptop
+num_requests: 12
+warmup_requests: 2
+input_len:
+  kind: fixed
+  value: 128
+output_len:
+  kind: fixed
+  value: 24
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: 128 in / 24 out. Laptop-sized stand-in for `short`.
