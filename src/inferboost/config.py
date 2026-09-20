@@ -76,12 +76,16 @@ class CacheConfig(StrictModel):
     @model_validator(mode="after")
     def _check_block_size(self) -> CacheConfig:
         if self.kind == "paged" and self.block_size & (self.block_size - 1):
-            raise ValueError(f"paged cache block_size must be a power of two, got {self.block_size}")
+            raise ValueError(
+                f"paged cache block_size must be a power of two, got {self.block_size}"
+            )
         return self
 
 
 class SchedulerConfig(StrictModel):
-    max_num_seqs: int = Field(default=32, gt=0, description="Sequences resident in the decode batch")
+    max_num_seqs: int = Field(
+        default=32, gt=0, description="Sequences resident in the decode batch"
+    )
     max_num_batched_tokens: int = Field(default=8192, gt=0)
     max_queue_size: int = Field(default=512, gt=0, description="Admission queue depth before 429")
     policy: Literal["fcfs"] = "fcfs"

@@ -69,3 +69,24 @@ def write_yaml(tmp_path: Path) -> Any:
         return path
 
     return _write
+
+
+@pytest.fixture(scope="session")
+def tiny_config() -> Any:
+    """Config for the tiny random-weight model, forced onto CPU.
+
+    CPU rather than MPS even on a Mac: correctness tests must produce the same
+    answer on a laptop and in CI, and MPS reduction ordering differs from CPU
+    by enough to break exact token comparisons.
+    """
+    from inferboost.config import load_config
+
+    return load_config("tiny")
+
+
+@pytest.fixture(scope="session")
+def tiny_model(tiny_config: Any) -> Any:
+    """The tiny model, loaded once for the whole session."""
+    from inferboost.models.loader import load_model
+
+    return load_model(tiny_config)

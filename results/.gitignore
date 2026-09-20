@@ -1,0 +1,9 @@
+# Benchmark artifacts are committed so the performance history is reviewable in
+# git, but only the small structured ones. Raw profiler traces and tensors stay
+# local; they are large, binary, and regenerable from the manifest.
+*
+!.gitignore
+!*/
+!**/manifest.json
+!**/summary.json
+!**/requests.jsonl

@@ -9,6 +9,7 @@ on an Apple Silicon laptop and run unchanged on a CUDA box, and it makes the
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import platform
 from dataclasses import dataclass, field
@@ -100,10 +101,8 @@ def _cuda_capabilities(index: int) -> DeviceCapabilities:
         backends.append("mem_efficient")
 
     driver = None
-    try:  # pragma: no cover - depends on CUDA build
+    with contextlib.suppress(AttributeError):  # pragma: no cover - depends on CUDA build
         driver = torch.version.cuda
-    except AttributeError:
-        pass
 
     return DeviceCapabilities(
         kind="cuda",

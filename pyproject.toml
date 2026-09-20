@@ -82,6 +82,10 @@ warn_return_any = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# Module-scoped loops so a module-scoped backend fixture (which loads a model
+# once) is used from the same loop that created it.
+asyncio_default_fixture_loop_scope = "module"
+asyncio_default_test_loop_scope = "module"
 filterwarnings = ["ignore::DeprecationWarning"]
 markers = [
     "gpu: requires a CUDA device (skipped on CPU/MPS machines)",
