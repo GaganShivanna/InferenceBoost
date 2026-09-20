@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inferboost"
+version = "0.1.0"
+description = "Production LLM inference engine: continuous batching, KV-cache management, reproducible benchmarks"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+
+dependencies = [
+    "torch>=2.4",
+    "transformers>=4.44",
+    "tokenizers>=0.19",
+    "accelerate>=0.33",
+    "safetensors>=0.4",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sse-starlette>=2.1",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+    "httpx>=0.27",
+    "prometheus-client>=0.20",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+    "typer>=0.12",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=5.0",
+    "hypothesis>=6.112",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-pyyaml>=6.0",
+    "pandas-stubs>=2.2",
+]
+# CUDA-only extras. Never install these on macOS.
+cuda = ["nvidia-ml-py>=12.560"]
+vllm = ["vllm>=0.6"]
+trt = ["tensorrt-llm>=0.12"]
+
+[project.scripts]
+inferboost = "inferboost.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/inferboost"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "bench", "eval", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF"]
+ignore = [
+    "B008",   # typer/fastapi rely on function calls in argument defaults
+    "RUF012", # mutable class attrs; pydantic models handle this correctly
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+ignore_missing_imports = true
+
+# Strict typing where silent correctness bugs live.
+[[tool.mypy.overrides]]
+module = ["inferboost.engine.*", "bench.*"]
+disallow_untyped_defs = true
+warn_return_any = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "gpu: requires a CUDA device (skipped on CPU/MPS machines)",
+    "slow: takes more than a few seconds",
+    "parity: correctness comparison against the HF reference backend",
+]
+
+[tool.coverage.run]
+source = ["src/inferboost"]
+branch = true

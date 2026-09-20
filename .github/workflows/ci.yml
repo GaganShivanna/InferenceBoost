@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev]" --torch-backend cpu
+
+      - name: Lint
+        run: |
+          .venv/bin/ruff check src bench eval tests
+          .venv/bin/ruff format --check src bench eval tests
+
+      - name: Typecheck
+        run: .venv/bin/mypy src/inferboost bench
+
+      # GPU-marked tests are skipped here by design; they run as a job on a
+      # CUDA box. See deploy/slurm/ and deploy/colab/.
+      - name: Test
+        run: .venv/bin/pytest -m "not gpu" -q
+        env:
+          HF_HUB_OFFLINE: "0"

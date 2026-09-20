@@ -1,0 +1,20 @@
+# Tiny random-weight model used by component tests and the benchmark smoke test.
+#
+# Outputs are gibberish by construction. This config exists to exercise control
+# flow (batching, cache, scheduling) fast and on CPU, never to measure quality.
+device: cpu
+
+model:
+  name: hf-internal-testing/tiny-random-LlamaForCausalLM
+  dtype: float32
+  max_model_len: 256
+
+cache:
+  block_size: 8
+
+scheduler:
+  max_num_seqs: 8
+  max_num_batched_tokens: 512
+
+sampling:
+  max_tokens: 16

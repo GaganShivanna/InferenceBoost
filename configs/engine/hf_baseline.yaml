@@ -1,0 +1,11 @@
+# The "before" configuration: stock HuggingFace generate(), no batching.
+#
+# This is the number every later milestone is measured against. It is
+# deliberately unoptimised; do not tune it.
+backend: hf
+
+model:
+  dtype: auto
+
+sampling:
+  temperature: 0.0

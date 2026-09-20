@@ -1,0 +1,36 @@
+# Baseline engine configuration.
+#
+# Every other engine config layers on top of this one and should change as few
+# keys as possible, so that a benchmark comparison isolates a single variable.
+device: auto
+seed: 0
+backend: torch
+results_dir: results
+
+model:
+  name: Qwen/Qwen2.5-0.5B-Instruct
+  dtype: auto
+  max_model_len: 2048
+
+cache:
+  kind: contiguous
+  block_size: 16
+  memory_fraction: 0.85
+
+scheduler:
+  max_num_seqs: 32
+  max_num_batched_tokens: 8192
+  max_queue_size: 512
+  policy: fcfs
+  preemption: recompute
+
+optim:
+  compile: false
+  quantization: none
+  attention: auto
+
+sampling:
+  max_tokens: 128
+  temperature: 0.0
+  top_p: 1.0
+  top_k: 0
