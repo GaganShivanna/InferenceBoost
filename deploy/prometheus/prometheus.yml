@@ -1,0 +1,14 @@
+# Scrapes the InferenceBoost API. 5s rather than the usual 15s: TTFT and queue
+# depth move on the timescale of a load test, and a 15s scrape smears a burst
+# into a single point.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: inferboost
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["inferboost:8000"]
+        labels:
+          service: inferboost

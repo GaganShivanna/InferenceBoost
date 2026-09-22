@@ -1,0 +1,35 @@
+# CPU image: the default for `docker compose up` and for laptops.
+#
+# Uses the CPU-only torch wheel, which is ~200 MB instead of the ~2.5 GB CUDA
+# build a plain `pip install torch` pulls on Linux. Correct but slow: this image
+# exists to exercise the serving stack and dashboards, never to benchmark.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    # The package is installed non-editable, so config names must resolve
+    # against /app rather than against site-packages.
+    INFERBOOST_ROOT=/app \
+    HF_HOME=/models
+
+WORKDIR /app
+
+RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install .
+
+COPY configs ./configs
+
+RUN useradd --create-home --uid 1000 inferboost \
+    && mkdir -p /models /app/results \
+    && chown -R inferboost /models /app/results
+USER inferboost
+
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=120s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+
+CMD ["inferboost", "serve", "--config", "base", "--host", "0.0.0.0", "--port", "8000"]

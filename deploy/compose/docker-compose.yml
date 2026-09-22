@@ -1,0 +1,87 @@
+# InferenceBoost + Prometheus + Grafana.
+#
+#   docker compose -f deploy/compose/docker-compose.yml up --build
+#
+# API http://localhost:8000, Prometheus http://localhost:9090, Grafana
+# http://localhost:3000 (anonymous viewer; admin/admin to edit). On a GPU host
+# add `-f deploy/compose/docker-compose.gpu.yml` to build Dockerfile.cuda and
+# reserve the device.
+#
+# Knobs, all optional: INFERBOOST_CONFIG (engine config name, default base),
+# INFERBOOST_BACKEND (torch | hf), INFERBOOST_DEVICE (auto | cpu | cuda),
+# HF_TOKEN for gated models.
+name: inferboost
+
+services:
+  inferboost:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.cpu
+    image: inferboost:cpu
+    command:
+      - inferboost
+      - serve
+      - --config
+      - ${INFERBOOST_CONFIG:-base}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      INFERBOOST_BACKEND: ${INFERBOOST_BACKEND:-torch}
+      INFERBOOST_DEVICE: ${INFERBOOST_DEVICE:-auto}
+      HF_TOKEN: ${HF_TOKEN:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      # Model weights survive container rebuilds; request traces land on the host.
+      - hf-cache:/models
+      - ../../results:/app/results
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      start_period: 180s
+      retries: 3
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - inferboost
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/inferboost.json
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+  prometheus-data:
+  grafana-data:

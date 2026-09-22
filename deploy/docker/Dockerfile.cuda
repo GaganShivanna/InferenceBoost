@@ -1,0 +1,46 @@
+# CUDA image for GPU hosts. Select it with the GPU compose override:
+#
+#   docker compose -f deploy/compose/docker-compose.yml \
+#                  -f deploy/compose/docker-compose.gpu.yml up --build
+#
+# Ubuntu 24.04 because it ships Python 3.12, which the project requires; the
+# official pytorch images are still on 3.11. torch comes from the cu124 wheel
+# index so its bundled CUDA runtime matches the base image's driver API.
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    INFERBOOST_ROOT=/app \
+    HF_HOME=/models \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3.12 python3.12-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3.12 -m venv /opt/venv
+
+WORKDIR /app
+
+RUN pip install --index-url https://download.pytorch.org/whl/cu124 "torch>=2.4"
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+# The cuda extra brings nvidia-ml-py, which turns on the GPU utilisation and
+# VRAM panels; without it the sampler logs that it is disabled and idles.
+RUN pip install ".[cuda]"
+
+COPY configs ./configs
+
+RUN useradd --create-home --uid 1001 inferboost \
+    && mkdir -p /models /app/results \
+    && chown -R inferboost /models /app/results
+USER inferboost
+
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=180s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+
+CMD ["inferboost", "serve", "--config", "base", "--host", "0.0.0.0", "--port", "8000"]

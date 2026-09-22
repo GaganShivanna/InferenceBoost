@@ -1,0 +1,8 @@
+# BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile. The build
+# context is the repo root, and without this it would upload .venv and results/.
+*
+!pyproject.toml
+!README.md
+!src/**
+!configs/**
+**/__pycache__

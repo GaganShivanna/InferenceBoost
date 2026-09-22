@@ -1,0 +1,20 @@
+# GPU override: build the CUDA image and reserve one NVIDIA device.
+#
+#   docker compose -f deploy/compose/docker-compose.yml \
+#                  -f deploy/compose/docker-compose.gpu.yml up --build
+#
+# Requires the NVIDIA Container Toolkit on the host.
+services:
+  inferboost:
+    build:
+      dockerfile: deploy/docker/Dockerfile.cuda
+    image: inferboost:cuda
+    environment:
+      INFERBOOST_DEVICE: ${INFERBOOST_DEVICE:-cuda}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
