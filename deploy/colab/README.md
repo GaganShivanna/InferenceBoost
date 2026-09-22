@@ -1,0 +1,51 @@
+# Running on Google Colab
+
+Every GPU number in this repo (benchmarks, the fp32 CUDA quality reference,
+the `-m gpu` tests) is produced by one notebook,
+[`inferboost_colab.ipynb`](inferboost_colab.ipynb), on a free-tier T4. The
+repo is private, so Colab clones it with a token stored as a Colab secret.
+
+## One-time setup
+
+1. **Create a GitHub token.** GitHub > Settings > Developer settings >
+   Personal access tokens > Fine-grained tokens > Generate new token.
+   Repository access: *Only select repositories* > `InferenceBoost`.
+   Repository permissions: **Contents: Read and write** (Metadata: read-only
+   is added automatically). Nothing else. Pick a short expiry.
+2. **Add it to Colab.** In any Colab notebook, open the key icon in the left
+   sidebar ("Secrets"), add a secret named `GITHUB_TOKEN` with the token as
+   its value, and switch on **Notebook access** for it. Secrets are stored per
+   Google account, so this is done once.
+3. **Optional: `HF_TOKEN`.** The model is public, so this only avoids
+   anonymous Hugging Face rate limits. Add it the same way if you have one.
+
+## Each run
+
+1. Open
+   <https://colab.research.google.com/github/GaganShivanna/InferenceBoost/blob/main/deploy/colab/inferboost_colab.ipynb>.
+   Colab asks you to authorise GitHub the first time, since the repo is
+   private. If the repo lives under another account, change the owner in the
+   URL and in the notebook's `GITHUB_OWNER`.
+2. **Runtime > Change runtime type > T4 GPU > Save.**
+3. **Runtime > Run all.** If Colab asks whether the notebook may read your
+   secrets, allow it. Keep the tab open and do not run anything else on the
+   runtime while the benchmark cell runs (~40 minutes end to end).
+4. The last cell prints the branch it pushed, `colab-results/<run_id>`. Merge
+   it locally:
+
+   ```bash
+   git fetch origin && git merge origin/colab-results/<run_id>
+   ```
+
+The notebook never pushes to `main`. It commits only
+`results/<run_id>/{manifest.json,summary.json,requests.jsonl}`,
+`eval/references/*.cuda.json`, `docs/benchmarks/m1-baseline.md` and
+`docs/benchmarks/m1-baseline-latency.png`.
+
+## Why it installs the way it does
+
+Colab ships Python 3.13 with a CUDA build of torch matched to its driver.
+`pyproject.toml` admits 3.13 for that reason (local development stays on
+3.12). The notebook installs with a pip constraints file pinning the
+preinstalled torch version, then asserts the version is unchanged and CUDA is
+visible, so no dependency can silently swap in a CPU-only wheel.

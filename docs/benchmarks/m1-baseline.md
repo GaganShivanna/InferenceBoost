@@ -34,16 +34,30 @@ concurrent sequences. Secondary are queue depth, peak VRAM and GPU utilisation.
 
 ## How to produce it
 
-On a CUDA machine (Colab or CARC), with the GPU otherwise idle:
+Open [`deploy/colab/inferboost_colab.ipynb`](../../deploy/colab/inferboost_colab.ipynb)
+in Colab on a T4 runtime and use **Runtime > Run all** (one-time setup in
+[`deploy/colab/README.md`](../../deploy/colab/README.md)). The notebook runs
+the GPU tests, builds the fp32 CUDA quality reference, runs the benchmark,
+inserts the generated report into this file under "Results (Colab T4)", and
+pushes everything to a `colab-results/<run_id>` branch to merge locally.
+
+On a free T4 the notebook runs
+[`m1_baseline_colab`](../../configs/experiment/m1_baseline_colab.yaml)
+rather than `m1_baseline`: the same 128-in/128-out request shape with 32
+requests instead of 64, and arrival rates of 0.15, 0.3, 1 req/s and `inf`
+around the estimated single-stream capacity instead of 1-8 req/s. The full
+matrix would take 45-75 minutes, which risks the session limit, and every
+one of its finite rates is past saturation. On a machine without a session
+limit, run the full protocol with the GPU otherwise idle:
 
 ```bash
-uv venv --python 3.12 && uv pip install -e ".[dev,cuda]"
+uv pip install -e ".[dev,cuda]"
 python -m bench.runner --experiment m1_baseline
 ```
 
-The run writes `results/<run_id>/` containing `manifest.json`,
-`requests.jsonl`, `summary.json` and a generated `report.md`. Copy the report
-over this file, keeping the protocol section above intact.
+Either way the run writes `results/<run_id>/` containing `manifest.json`,
+`requests.jsonl`, `summary.json`, a generated `report.md` and
+`latency_vs_load.png`.
 
 ## Before trusting the output
 

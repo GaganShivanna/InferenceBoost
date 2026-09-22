@@ -26,8 +26,10 @@ Under active construction. See `docs/benchmarks/` for measured results and
 
 ## Getting started
 
-Requires Python 3.12. Development happens on CPU or Apple MPS; GPU benchmarks run
-on Colab or a SLURM cluster.
+Requires Python 3.12 (3.13 is also accepted, for Colab). Development happens on
+CPU or Apple MPS; GPU benchmarks run on Colab or a SLURM cluster. For Colab, open
+[`deploy/colab/inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) and
+use Run all; setup is in [`deploy/colab/README.md`](deploy/colab/README.md).
 
 ```bash
 uv venv --python 3.12

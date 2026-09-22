@@ -7,7 +7,9 @@ name = "inferboost"
 version = "0.1.0"
 description = "Production LLM inference engine: continuous batching, KV-cache management, reproducible benchmarks"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+# 3.12 is the development and lint target; 3.13 is admitted because Google Colab,
+# where every GPU number is measured, ships 3.13 and its CUDA torch build.
+requires-python = ">=3.12,<3.14"
 license = { text = "MIT" }
 
 dependencies = [

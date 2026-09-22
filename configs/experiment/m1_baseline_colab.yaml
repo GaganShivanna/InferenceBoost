@@ -1,0 +1,45 @@
+# The "before" measurement, sized for one free Colab T4 session.
+#
+# m1_baseline.yaml does not fit. Serialised HF generate() for a 0.5B model on
+# a T4 is expected to decode at roughly 30-50 tok/s at batch 1 (Python
+# per-token overhead dominates, not FLOPs), i.e. ~2.5-4.5 s per 128-token
+# request. Every rate in m1_baseline (1-8 req/s, inf) is far above that
+# single-stream capacity of ~0.2-0.4 req/s, so each cell simply drains 68
+# serialised requests: ~3-5 min per cell x 15 cells = 45-75 min, with four of
+# the five rates measuring the same saturated queue.
+#
+# This variant keeps the request shape (workload `short_colab` is `short` with
+# 32 instead of 64 requests) and spends the budget on rates that bracket the
+# estimated knee instead: 0.15 is below capacity (empty queue, TTFT ~ prefill),
+# 0.3 sits near it, 1 and inf are well past it (TTFT grows with queue position,
+# throughput flat). Estimated wall time ~25-35 min for 12 cells, including
+# per-cell warmup. If the measured single-stream rate in the report lands far
+# outside 0.2-0.4 req/s, move the two middle rates to bracket it.
+#
+# M5 must be compared against a run with the same workload and hardware; use
+# `short_colab` on a T4 for that comparison, or rerun m1_baseline on a box
+# without a session limit.
+name: m1_baseline_colab
+description: >
+  Stock HuggingFace generate() on a Colab T4 under Poisson arrivals, swept
+  through the estimated saturation point. Requests serialise, so load turns
+  into queueing delay rather than throughput. Session-sized variant of
+  m1_baseline: same request shape, fewer requests, rates around the knee.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+
+workloads: [short_colab]
+
+request_rates: [0.15, 0.3, 1, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

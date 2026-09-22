@@ -1,0 +1,19 @@
+# Session-sized version of `short` for a free Colab T4.
+#
+# Identical request shape -- 128 in / 128 out, fixed, greedy, ignore_eos -- so
+# per-request latency is directly comparable with `short`. Only the request
+# count is halved, which is what keeps the M1 matrix inside one free session.
+# See configs/experiment/m1_baseline_colab.yaml for the budget.
+name: short_colab
+num_requests: 32
+warmup_requests: 4
+input_len:
+  kind: fixed
+  value: 128
+output_len:
+  kind: fixed
+  value: 128
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: 128 in / 128 out, fixed, 32 requests. Colab-session-sized `short`.
