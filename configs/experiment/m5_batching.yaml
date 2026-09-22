@@ -1,0 +1,42 @@
+# M5: continuous batching vs. the serialised HF baseline.
+#
+# Runs on Google Colab (T4, fp16 via dtype auto), never on a laptop: CPU/MPS
+# numbers say nothing about GPU batching. Same workload and arrival rates as
+# m1_baseline, so the hf-baseline column doubles as a re-run of M1 on the
+# same machine and session.
+#
+# Acceptance for M5: at high load (rate 8 and inf) torch-engine delivers
+# >= 3x the output throughput of hf-baseline, with quality unchanged (greedy
+# agreement and perplexity from the M3 quality eval).
+#
+# Caveat when reading quality: Qwen2.5-Instruct's generation_config sets
+# repetition_penalty=1.1, which HF generate() applies even for greedy
+# decoding. The engine does not implement repetition penalty, so the two
+# columns can emit different greedy text on the real model. Parity on the
+# tiny model (no penalty in its generation_config) is exact.
+name: m5_batching
+description: >
+  Continuous-batching engine (contiguous KV cache, FCFS admission, batched
+  decode) against stock HuggingFace generate() under Poisson arrivals. The
+  baseline serialises requests, so its throughput is flat in load; the engine
+  should convert rising load into larger decode batches instead.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+  - name: torch-engine
+    configs: [base, torch]
+
+workloads: [short]
+
+request_rates: [1, 2, 4, 8, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

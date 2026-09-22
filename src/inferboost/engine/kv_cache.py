@@ -180,10 +180,24 @@ class ContiguousKVCache:
     def num_free_slots(self) -> int:
         return self.allocator.num_free
 
-    def allocate(self) -> int:
+    def can_allocate(self, num_tokens: int) -> bool:
+        return self.allocator.num_free > 0 and num_tokens <= self.max_model_len
+
+    def allocate(self, num_tokens: int = 0) -> int:
+        """Claim a slot for a sequence that will start with ``num_tokens`` tokens.
+
+        Every slot has the same capacity, so ``num_tokens`` is only checked;
+        a paged cache would size the allocation from it.
+        """
+        if num_tokens > self.max_model_len:
+            raise ValueError(f"{num_tokens} tokens exceed the slot capacity {self.max_model_len}")
         slot = self.allocator.allocate()
         self.lengths[slot] = 0
         return slot
+
+    def can_append(self, slot: int) -> bool:
+        """Whether the sequence in ``slot`` has room for one more token."""
+        return self.lengths[slot] < self.max_model_len
 
     def free(self, slot: int) -> None:
         self.allocator.free(slot)

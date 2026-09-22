@@ -1,7 +1,9 @@
 """The step loop.
 
-:class:`LLMEngine` is synchronous: each :meth:`LLMEngine.step` picks work,
-runs the forward passes, samples, and turns the new tokens into
+:class:`LLMEngine` is synchronous: each :meth:`LLMEngine.step` asks the
+:class:`~inferboost.engine.scheduler.Scheduler` what to run, prefills newly
+admitted sequences one at a time, advances every other running sequence in a
+single batched decode forward, samples, and turns the new tokens into
 :class:`~inferboost.types.TokenEvent`\\ s. Keeping it synchronous makes it
 testable without an event loop and lets it run in a worker thread, so a
 forward pass never blocks the asyncio loop that is accepting requests.
@@ -23,7 +25,6 @@ import contextlib
 import logging
 import random
 import threading
-from collections import deque
 from collections.abc import AsyncIterator, Iterable
 
 import torch
@@ -32,7 +33,8 @@ from inferboost.config import AppConfig
 from inferboost.engine.kv_cache import ContiguousKVCache
 from inferboost.engine.runner import ModelRunner
 from inferboost.engine.sampler import Sampler, make_generator
-from inferboost.engine.types import SequenceState, SequenceStatus, StepOutput
+from inferboost.engine.scheduler import Scheduler
+from inferboost.engine.types import SequenceState, StepOutput
 from inferboost.models.loader import LoadedModel
 from inferboost.types import FinishReason, GenerationRequest, TokenEvent, now
 
@@ -40,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMEngine:
-    """Single-threaded engine core: one call to :meth:`step` is one iteration.
+    """Engine core: one call to :meth:`step` is one scheduling iteration.
 
     Thread-safety contract: :meth:`add_request` and :meth:`abort` may be
     called from any thread at any time; :meth:`step` and :meth:`fail_all`
@@ -55,25 +57,23 @@ class LLMEngine:
         )
         self.runner = ModelRunner(model, self.kv_cache)
         self.sampler = Sampler()
+        self.scheduler = Scheduler(config.scheduler, self.kv_cache)
         self.eos_token_ids = frozenset(model.eos_token_ids)
         self._seed_rng = random.Random(config.seed)
-
-        self._lock = threading.Lock()
+        self._seed_lock = threading.Lock()
         self._step_lock = threading.Lock()
-        self._waiting: deque[SequenceState] = deque()
-        self._running: list[SequenceState] = []
-        self._pending_aborts: set[str] = set()
-        self._active: dict[str, SequenceState] = {}
 
     # -- request intake -------------------------------------------------
 
     def add_request(self, request: GenerationRequest) -> SequenceState:
+        """Queue a request.
+
+        Raises :class:`~inferboost.engine.scheduler.QueueFullError` when the
+        admission queue is full, and ``ValueError`` for a prompt that can
+        never fit.
+        """
         seq = self._make_sequence(request)
-        with self._lock:
-            if request.request_id in self._active:
-                raise ValueError(f"request id {request.request_id!r} is already in flight")
-            self._active[request.request_id] = seq
-            self._waiting.append(seq)
+        self.scheduler.add(seq)
         return seq
 
     def _make_sequence(self, request: GenerationRequest) -> SequenceState:
@@ -94,55 +94,55 @@ class LLMEngine:
         if not sampling.is_greedy:
             # Unseeded requests still get a private stream, seeded from the
             # engine's RNG, so a whole run is reproducible from config.seed.
-            seed = sampling.seed if sampling.seed is not None else self._seed_rng.getrandbits(63)
+            seed = sampling.seed
+            if seed is None:
+                with self._seed_lock:
+                    seed = self._seed_rng.getrandbits(63)
             generator = make_generator(seed, self.model.device)
         return SequenceState(request=request, prompt_token_ids=prompt_ids, generator=generator)
 
     def abort(self, request_id: str) -> None:
         """Cancel a request. Takes effect at the start of the next step."""
-        with self._lock:
-            if request_id in self._active:
-                self._pending_aborts.add(request_id)
+        self.scheduler.abort(request_id)
 
     def has_work(self) -> bool:
-        with self._lock:
-            return bool(self._waiting or self._running or self._pending_aborts)
+        return self.scheduler.has_work()
 
     @property
     def num_running(self) -> int:
-        return len(self._running)
+        return self.scheduler.num_running
 
     @property
     def num_waiting(self) -> int:
-        return len(self._waiting)
+        return self.scheduler.num_waiting
 
     # -- the iteration --------------------------------------------------
 
     def step(self) -> StepOutput:
         with self._step_lock:
             started = now()
-            output = StepOutput()
-            self._apply_aborts(output)
-            prefills, decodes = self._schedule()
+            plan = self.scheduler.schedule()
+            output = StepOutput(finished=list(plan.finished), num_preempted=len(plan.preempted))
+            prefills, decodes = plan.prefills, plan.decodes
 
+            # Prefill runs per sequence: prompts differ in length, and packing
+            # them would need a varlen attention kernel. Decode is where
+            # batching pays, and there every running sequence shares one pass.
             logits_parts: list[torch.Tensor] = []
             for seq in prefills:
                 assert seq.slot is not None
                 logits_parts.append(self.runner.prefill(seq.slot, seq.all_token_ids).unsqueeze(0))
             if decodes:
-                slots = [s.slot for s in decodes]
-                assert all(s is not None for s in slots)
-                logits_parts.append(
-                    self.runner.decode(
-                        [s for s in slots if s is not None], [s.last_token_id for s in decodes]
-                    )
-                )
+                slots: list[int] = []
+                for seq in decodes:
+                    assert seq.slot is not None
+                    slots.append(seq.slot)
+                logits_parts.append(self.runner.decode(slots, [s.last_token_id for s in decodes]))
 
             batch = prefills + decodes
             if batch:
-                logits = torch.cat(logits_parts, dim=0)
                 tokens = self.sampler(
-                    logits,
+                    torch.cat(logits_parts, dim=0),
                     [s.request.sampling for s in batch],
                     [s.generator for s in batch],
                 )
@@ -157,38 +157,6 @@ class LLMEngine:
             output.num_decode_seqs = len(decodes)
             output.duration_s = now() - started
             return output
-
-    def _schedule(self) -> tuple[list[SequenceState], list[SequenceState]]:
-        """Serial policy: one sequence at a time, run to completion.
-
-        Returns ``(prefills, decodes)``. Admitted sequences move to running
-        and hold a slot.
-        """
-        if self._running:
-            return [], list(self._running)
-        with self._lock:
-            if not self._waiting or self.kv_cache.num_free_slots == 0:
-                return [], []
-            seq = self._waiting.popleft()
-        seq.slot = self.kv_cache.allocate()
-        seq.status = SequenceStatus.RUNNING
-        if seq.schedule_time is None:
-            seq.schedule_time = now()
-        self._running.append(seq)
-        return [seq], []
-
-    def _apply_aborts(self, output: StepOutput) -> None:
-        with self._lock:
-            aborts, self._pending_aborts = self._pending_aborts, set()
-            if not aborts:
-                return
-            self._waiting = deque(s for s in self._waiting if s.request_id not in aborts)
-        for seq in [s for s in self._running if s.request_id in aborts]:
-            self._running.remove(seq)
-        for request_id in aborts:
-            seq_or_none = self._active.get(request_id)
-            if seq_or_none is not None:
-                self._finish(seq_or_none, "cancelled", output)
 
     def _append_token(
         self, seq: SequenceState, token_id: int, timestamp: float, output: StepOutput
@@ -217,8 +185,8 @@ class LLMEngine:
             reason = "length"
 
         if reason is not None:
-            self._running.remove(seq)
-            self._finish(seq, reason, output)
+            self.scheduler.finish(seq, reason)
+            output.finished.append(seq)
 
         return TokenEvent(
             request_id=seq.request_id,
@@ -229,18 +197,6 @@ class LLMEngine:
             finish_reason=reason,
         )
 
-    def _finish(self, seq: SequenceState, reason: FinishReason, output: StepOutput) -> None:
-        """Release everything a sequence holds. Caller removes it from queues first."""
-        if seq.slot is not None:
-            self.kv_cache.free(seq.slot)
-            seq.slot = None
-        seq.status = SequenceStatus.FINISHED
-        seq.finish_reason = reason
-        with self._lock:
-            self._active.pop(seq.request_id, None)
-            self._pending_aborts.discard(seq.request_id)
-        output.finished.append(seq)
-
     def fail_all(self) -> list[SequenceState]:
         """Finish every in-flight sequence with ``error`` after a failed step.
 
@@ -248,15 +204,7 @@ class LLMEngine:
         only safe recovery is to drop every sequence and free every slot.
         """
         with self._step_lock:
-            output = StepOutput()
-            with self._lock:
-                victims = list(self._waiting)
-                self._waiting.clear()
-            victims += self._running
-            self._running.clear()
-            for seq in victims:
-                self._finish(seq, "error", output)
-            return victims
+            return self.scheduler.fail_all("error")
 
     # -- synchronous convenience ---------------------------------------
 
