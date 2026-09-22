@@ -11,8 +11,9 @@ from typing import Any
 
 import numpy as np
 import pytest
-from bench.workloads import LengthSpec, WorkloadSpec, build_requests, safe_token_pool
 from pydantic import ValidationError
+
+from bench.workloads import LengthSpec, WorkloadSpec, build_requests, safe_token_pool
 
 
 class TestLengthSpec:

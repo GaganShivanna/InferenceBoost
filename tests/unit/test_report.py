@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
 from bench.report import (
     CellGroup,
     group_cells,
@@ -21,7 +22,6 @@ from bench.report import (
     render_matrix_table,
     write_report,
 )
-
 from inferboost.config import AppConfig
 from inferboost.device import detect
 from inferboost.manifest import HardwareInfo, IncomparableRunsError, RunManifest

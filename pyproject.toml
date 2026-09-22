@@ -65,6 +65,9 @@ ignore = [
     "RUF012", # mutable class attrs; pydantic models handle this correctly
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["inferboost", "bench", "eval"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E501"]
 

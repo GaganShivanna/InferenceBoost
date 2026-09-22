@@ -13,6 +13,7 @@ import asyncio
 import math
 
 import pytest
+
 from bench.loadgen import (
     LoadTestOutcome,
     poisson_arrivals,
@@ -20,7 +21,6 @@ from bench.loadgen import (
     run_open_loop,
     warmup,
 )
-
 from inferboost.types import (
     GenerationRequest,
     GenerationResult,

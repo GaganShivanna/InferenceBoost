@@ -12,9 +12,9 @@ import json
 from pathlib import Path
 
 import pytest
+
 from bench.report import write_report
 from bench.runner import ExperimentSpec, run_experiment
-
 from inferboost.manifest import RunManifest
 
 

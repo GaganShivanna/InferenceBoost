@@ -9,6 +9,7 @@ every p95 in the repository by a few percent and look like a real regression.
 from __future__ import annotations
 
 import pytest
+
 from bench.metrics import (
     BenchmarkSummary,
     Distribution,
@@ -17,7 +18,6 @@ from bench.metrics import (
     peak_concurrency,
     service_time_drift,
 )
-
 from inferboost.types import GenerationResult, RequestMetrics
 
 

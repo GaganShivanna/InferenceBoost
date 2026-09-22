@@ -1,0 +1,24 @@
+{"id": "fact-01", "category": "factual", "text": "What is the capital of Japan?"}
+{"id": "fact-02", "category": "factual", "text": "Name three states of matter."}
+{"id": "fact-03", "category": "factual", "text": "Who wrote the play Hamlet?"}
+{"id": "fact-04", "category": "factual", "text": "What gas do plants absorb during photosynthesis?"}
+{"id": "explain-01", "category": "explanation", "text": "Explain what a hash table is and why lookups are fast."}
+{"id": "explain-02", "category": "explanation", "text": "Explain the difference between latency and throughput."}
+{"id": "explain-03", "category": "explanation", "text": "Why does quantizing a neural network reduce memory usage?"}
+{"id": "explain-04", "category": "explanation", "text": "Describe how a cache miss affects program performance."}
+{"id": "explain-05", "category": "explanation", "text": "What is the purpose of a KV cache during language model inference?"}
+{"id": "code-01", "category": "code", "text": "Write a Python function that reverses a string without using slicing."}
+{"id": "code-02", "category": "code", "text": "Write a Python function that returns the nth Fibonacci number iteratively."}
+{"id": "code-03", "category": "code", "text": "Show how to read a JSON file into a dictionary in Python."}
+{"id": "code-04", "category": "code", "text": "Write a SQL query that selects the five most recent orders for a customer."}
+{"id": "reason-01", "category": "reasoning", "text": "A train leaves at 3pm travelling 60 km/h. Another leaves at 4pm travelling 90 km/h on the same route. When does the second catch the first?"}
+{"id": "reason-02", "category": "reasoning", "text": "If all bloops are razzies and all razzies are lazzies, are all bloops lazzies? Explain briefly."}
+{"id": "reason-03", "category": "reasoning", "text": "You have a 3 litre jug and a 5 litre jug. How do you measure exactly 4 litres?"}
+{"id": "summary-01", "category": "summarization", "text": "Summarize in one sentence: The committee met for three hours, reviewed the quarterly figures, approved the revised budget, and scheduled a follow-up for the first week of next month."}
+{"id": "summary-02", "category": "summarization", "text": "Summarize in one sentence: Heavy rainfall overnight caused flooding across low-lying districts, closing two major roads and delaying rail services into the city centre."}
+{"id": "write-01", "category": "writing", "text": "Write a two-sentence product description for a stainless steel water bottle."}
+{"id": "write-02", "category": "writing", "text": "Write a short polite email declining a meeting invitation."}
+{"id": "write-03", "category": "writing", "text": "Write a haiku about early morning fog."}
+{"id": "chat-01", "category": "conversational", "text": "I am trying to decide between learning Rust and Go. What should I consider?"}
+{"id": "chat-02", "category": "conversational", "text": "My sourdough starter is not rising. What are the most likely causes?"}
+{"id": "long-01", "category": "long_form", "text": "Explain, step by step, how a web request travels from a browser to a server and back, mentioning DNS, TCP, TLS and HTTP."}
