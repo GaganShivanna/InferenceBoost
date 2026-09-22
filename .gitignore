@@ -27,6 +27,7 @@ results/**/profiles/
 *.qdrep
 *.sqlite
 
-models/
+# Anchored: an unanchored `models/` also matched the src/inferboost/models package.
+/models/
 .cache/
 hf_cache/
