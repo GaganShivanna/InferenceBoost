@@ -1,0 +1,5 @@
+# Our engine: contiguous KV cache, continuous batching, recompute preemption.
+#
+# Layers on top of base.yaml and changes only the backend, so a comparison
+# against hf_baseline isolates the engine itself.
+backend: torch
