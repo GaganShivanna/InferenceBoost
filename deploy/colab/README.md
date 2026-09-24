@@ -1,7 +1,7 @@
 # Running on Google Colab
 
-Every GPU number in this repo (benchmarks, the fp32 CUDA quality reference,
-the `-m gpu` tests) is produced by one notebook,
+Every GPU number in this repo (benchmarks, profiles, the fp32 CUDA quality
+reference, the `-m gpu` tests) is produced by one notebook,
 [`inferboost_colab.ipynb`](inferboost_colab.ipynb), on a free-tier T4. The
 repo is private, so Colab clones it with a token stored as a Colab secret.
 
@@ -29,7 +29,13 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
 2. **Runtime > Change runtime type > T4 GPU > Save.**
 3. **Runtime > Run all.** If Colab asks whether the notebook may read your
    secrets, allow it. Keep the tab open and do not run anything else on the
-   runtime while the benchmark cell runs (~40 minutes end to end).
+   runtime while the benchmark and profile cells run. End to end is about
+   **1.5-1.75 hours** on a T4: setup, tests and the quality reference ~10 min,
+   M1 baseline ~25-35 min, M5 batching (both engines, plus the engine's
+   quality gates) ~45-55 min, M7 profile ~5 min. Set `RUN_M5 = False` and/or
+   `RUN_M7 = False` in the configuration cell to skip those stages (~40 min
+   without either); `RUN_NSYS = True` adds an optional, best-effort Nsight
+   Systems install and capture (a few more minutes).
 4. The last cell prints the branch it pushed, `colab-results/<run_id>`. Merge
    it locally:
 
@@ -38,9 +44,15 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
    ```
 
 The notebook never pushes to `main`. It commits only
-`results/<run_id>/{manifest.json,summary.json,requests.jsonl}`,
-`eval/references/*.cuda.json`, `docs/benchmarks/m1-baseline.md` and
-`docs/benchmarks/m1-baseline-latency.png`.
+`results/<run_id>/{manifest.json,summary.json,requests.jsonl}` for the M1 and
+M5 runs, `results/<run_id>/manifest.json`,
+`profiles/profile_summary.json` and `profiles/*/key_averages*.txt` for the
+M7 profile, `eval/references/*.cuda.json`, and
+`docs/benchmarks/{m1-baseline,m5-batching,m7-profile}.md` with the M1/M5
+latency plots. Runs are written to `/content/inferboost_staging/results/`
+first and copied into the checkout at commit time, so no run's manifest
+records the previous run's output as a dirty tree. Chrome traces are not
+committed; download them from that staging directory in the Files pane.
 
 ## Why it installs the way it does
 

@@ -1,0 +1,71 @@
+# M7: where a step's time goes, before optimising anything.
+#
+# Profiled on a Colab T4 (fp16 via dtype auto) by the notebook; never on a
+# laptop, where the profile only checks the plumbing. Loaded by
+# `inferboost profile -e m7_profile` (inferboost/profiling/torch_profiler.py),
+# not by bench.runner.
+#
+# Each scenario holds `concurrency` requests in flight and records
+# `active_steps` engine steps after `wait_steps` (unrecorded, lets the batch
+# fill) and `warmup_steps` (recorded, discarded). The M8 decision in
+# docs/benchmarks/m7-profile.md is argued from these two engine profiles:
+#
+# * decode_heavy -- `short_colab` (128 in / 128 out) at 16 in flight: the M5
+#   serving shape. 40 active steps is mostly batch-16 decode plus the
+#   occasional refill prefill; this is where per-step host overhead, the KV
+#   history gather and kernel-launch count show up.
+# * prefill_heavy -- `long` (1024 in / 32 out) at 16 in flight. 16 x 1024
+#   tokens exceeds max_num_batched_tokens (8192), so prefills spread over
+#   several steps and the 40 active steps cover more than one
+#   admit/decode/finish cycle; this is where per-sequence (unbatched)
+#   prefill cost shows up.
+# * hf_contrast -- stock HF generate() on `short_colab`, one request per
+#   profiler step, for contrast with decode_heavy.
+name: m7_profile
+description: >
+  torch.profiler over the continuous-batching engine on a decode-heavy and a
+  prefill-heavy workload, with named phase ranges, plus stock HF generate()
+  for contrast. Establishes where step time goes before any M8 optimisation.
+
+seed: 0
+
+schedule:
+  wait_steps: 4
+  warmup_steps: 3
+  active_steps: 40
+
+record_shapes: true
+profile_memory: true
+with_stack: false
+top_n: 25
+
+scenarios:
+  - name: decode_heavy
+    description: 128 in / 128 out, 16 in flight
+    engine:
+      name: torch-engine
+      configs: [base, torch]
+    workload: short_colab
+    concurrency: 16
+
+  - name: prefill_heavy
+    description: 1024 in / 32 out, 16 in flight
+    engine:
+      name: torch-engine
+      configs: [base, torch]
+    workload: long
+    concurrency: 16
+
+  - name: hf_contrast
+    description: stock HF generate(), serial; one profiler step = one request
+    engine:
+      name: hf-baseline
+      configs: [base, hf_baseline]
+    workload: short_colab
+    concurrency: 1
+    # One recorded request: 128 unbatched forwards already make a trace
+    # several times larger than a whole decode_heavy window.
+    schedule:
+      wait_steps: 0
+      warmup_steps: 1
+      active_steps: 1

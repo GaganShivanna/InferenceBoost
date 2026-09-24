@@ -1,0 +1,45 @@
+# M5 on a free Colab T4: continuous batching vs. the serialised HF baseline.
+#
+# m5_batching.yaml uses the full `short` workload at 1-8 req/s and `inf`,
+# which does not fit a free session next to the rest of the notebook (the HF
+# column alone is ~45-75 min; see m1_baseline_colab.yaml). This variant
+# mirrors m1_baseline_colab exactly -- workload `short_colab` (128 in / 128
+# out, 32 requests), rates 0.15, 0.3, 1 and inf, 3 repeats -- so the
+# hf-baseline column is a same-session re-run of M1 and the torch-engine
+# column is directly comparable with it.
+#
+# Acceptance for M5 (>= 3x output throughput at high load, quality
+# unchanged) is judged at `inf`, where all 32 requests arrive at once and the
+# engine can batch up to 32 of them. At the finite rates throughput is capped
+# by the offered load (rate x 128 tokens/s), so any engine that keeps up
+# scores the same there; those rates show TTFT and queueing instead.
+#
+# Estimated T4 wall time: ~25-35 min for hf-baseline (as M1) plus ~18-20 min
+# for torch-engine, which is arrival-bound at the low rates (32 requests at
+# 0.15 req/s take ~3.5 min per repeat whatever the engine).
+name: m5_batching_colab
+description: >
+  Continuous-batching engine against stock HuggingFace generate() on a Colab
+  T4 under Poisson arrivals, on the same workload and rates as
+  m1_baseline_colab. The baseline serialises, so its throughput is flat in
+  load; the engine should turn saturating load into larger decode batches.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+  - name: torch-engine
+    configs: [base, torch]
+
+workloads: [short_colab]
+
+request_rates: [0.15, 0.3, 1, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

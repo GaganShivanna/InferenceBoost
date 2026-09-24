@@ -1,7 +1,8 @@
 """The ``inferboost`` command.
 
 ``serve`` runs the HTTP API under uvicorn; ``generate`` runs one prompt
-in-process for a quick sanity check without a server. Both resolve config
+in-process for a quick sanity check without a server; ``profile`` runs the
+M7 profiler (:mod:`inferboost.profiling.torch_profiler`). All resolve config
 through :func:`~inferboost.config.load_config`, so a flag here is just the
 highest-priority YAML layer (environment variables still win) and the server
 never reads a setting the manifest would not record.
@@ -16,6 +17,7 @@ from typing import Any
 import typer
 
 from inferboost.config import AppConfig, load_config
+from inferboost.profiling.command import profile_main
 
 app = typer.Typer(add_completion=False, help="InferenceBoost LLM inference engine.")
 
@@ -109,6 +111,9 @@ def generate(
         )
 
     asyncio.run(run())
+
+
+app.command("profile")(profile_main)
 
 
 def _ms(seconds: float | None) -> str:

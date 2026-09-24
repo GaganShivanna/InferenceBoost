@@ -7,3 +7,5 @@
 !**/manifest.json
 !**/summary.json
 !**/requests.jsonl
+!**/profile_summary.json
+!**/key_averages*.txt
