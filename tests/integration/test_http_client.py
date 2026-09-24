@@ -131,7 +131,13 @@ def test_payload_carries_every_sampling_field() -> None:
     req = dataclasses.replace(
         request(),
         sampling=SamplingParams(
-            max_tokens=5, temperature=0.7, top_p=0.9, top_k=40, seed=3, stop=("\n",)
+            max_tokens=5,
+            temperature=0.7,
+            top_p=0.9,
+            top_k=40,
+            repetition_penalty=1.1,
+            seed=3,
+            stop=("\n",),
         ),
     )
     body = HttpClient.payload(req)
@@ -141,6 +147,7 @@ def test_payload_carries_every_sampling_field() -> None:
         "temperature": 0.7,
         "top_p": 0.9,
         "top_k": 40,
+        "repetition_penalty": 1.1,
         "seed": 3,
         "stop": ["\n"],
         "ignore_eos": False,

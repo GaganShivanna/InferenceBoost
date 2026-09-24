@@ -143,22 +143,27 @@ class HFBaselineBackend(InferenceBackend):
         model = self.model
         inputs = model.tokenizer("warmup", return_tensors="pt").to(model.device)
         with torch.inference_mode():
-            model.generate(**inputs, max_new_tokens=2, do_sample=False)
+            model.generate(**inputs, **model.plain_generation_kwargs(max_new_tokens=2))
         synchronize(self.caps)
         logger.debug("warmup complete for %s", model.describe())
 
     def _generation_kwargs(self, request: GenerationRequest) -> dict[str, Any]:
+        # Everything comes from SamplingParams; the checkpoint's
+        # generation_config must not add a penalty or a filter of its own.
         sampling = request.sampling
-        kwargs: dict[str, Any] = {
+        overrides: dict[str, Any] = {
             "max_new_tokens": sampling.max_tokens,
-            "do_sample": not sampling.is_greedy,
-            "pad_token_id": self.model.tokenizer.pad_token_id,
+            # HF's penalty processor rejects anything but a float.
+            "repetition_penalty": float(sampling.repetition_penalty),
         }
         if not sampling.is_greedy:
-            kwargs["temperature"] = sampling.temperature
-            kwargs["top_p"] = sampling.top_p
-            if sampling.top_k > 0:
-                kwargs["top_k"] = sampling.top_k
+            overrides |= {
+                "do_sample": True,
+                "temperature": sampling.temperature,
+                "top_p": sampling.top_p,
+                "top_k": sampling.top_k,
+            }
+        kwargs = self.model.plain_generation_kwargs(**overrides)
         if sampling.ignore_eos:
             kwargs["eos_token_id"] = None
         return kwargs

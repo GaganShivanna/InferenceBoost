@@ -9,11 +9,12 @@
 # >= 3x the output throughput of hf-baseline, with quality unchanged (greedy
 # agreement and perplexity from the M3 quality eval).
 #
-# Caveat when reading quality: Qwen2.5-Instruct's generation_config sets
-# repetition_penalty=1.1, which HF generate() applies even for greedy
-# decoding. The engine does not implement repetition penalty, so the two
-# columns can emit different greedy text on the real model. Parity on the
-# tiny model (no penalty in its generation_config) is exact.
+# Resolved: Qwen2.5-Instruct's generation_config sets repetition_penalty=1.1
+# (and top_k/top_p/temperature), which HF generate() used to apply even for
+# greedy decoding, so the two columns emitted different greedy text. The HF
+# baseline and the quality reference now neutralise generation_config and
+# decode exactly as SamplingParams says, and the engine implements
+# repetition_penalty itself, so both columns decode identically.
 name: m5_batching
 description: >
   Continuous-batching engine (contiguous KV cache, FCFS admission, batched

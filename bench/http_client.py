@@ -68,6 +68,7 @@ class HttpClient:
             "temperature": s.temperature,
             "top_p": s.top_p,
             "top_k": s.top_k,
+            "repetition_penalty": s.repetition_penalty,
             "ignore_eos": s.ignore_eos,
             "stop": list(s.stop),
             "stream": True,

@@ -28,6 +28,9 @@ class TestSamplingParams:
             {"top_p": 0.0},
             {"top_p": 1.5},
             {"top_k": -1},
+            {"repetition_penalty": 0.0},
+            {"repetition_penalty": -1.1},
+            {"repetition_penalty": float("nan")},
         ],
     )
     def test_invalid_values_are_rejected(self, kwargs: dict[str, float]) -> None:
@@ -36,6 +39,9 @@ class TestSamplingParams:
 
     def test_top_k_zero_means_disabled(self) -> None:
         assert SamplingParams(top_k=0).top_k == 0
+
+    def test_repetition_penalty_defaults_to_off(self) -> None:
+        assert SamplingParams().repetition_penalty == 1.0
 
 
 class TestGenerationRequest:

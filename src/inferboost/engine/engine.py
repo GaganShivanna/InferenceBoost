@@ -145,6 +145,7 @@ class LLMEngine:
                     torch.cat(logits_parts, dim=0),
                     [s.request.sampling for s in batch],
                     [s.generator for s in batch],
+                    [s.all_token_ids for s in batch],
                 )
                 # The sampler's host transfer synchronised the device, so the
                 # tokens genuinely exist now.

@@ -23,6 +23,7 @@ from eval.quality import (
     evaluate_agreement,
     greedy_generate,
 )
+from tests.component.helpers import REPEAT_PRONE_PROMPTS, repeat_prone_ids
 
 
 @pytest.fixture(scope="module")
@@ -109,6 +110,30 @@ class TestGreedyGeneration:
     def test_returns_decoded_text(self, tiny_model: Any) -> None:
         ids, text = greedy_generate(tiny_model, "Hello", 8)
         assert text == tiny_model.decode(ids)
+
+    def test_ignores_a_checkpoint_repetition_penalty(
+        self, tiny_model: Any, monkeypatch: Any
+    ) -> None:
+        # Qwen2.5-Instruct ships repetition_penalty=1.1. Inheriting it would
+        # bake a penalty into the reference that no engine config applies.
+        prompts = [
+            tiny_model.decode(list(repeat_prone_ids(tiny_model, p))) for p in REPEAT_PRONE_PROMPTS
+        ]
+        clean = [greedy_generate(tiny_model, p, 16, use_chat_template=False)[0] for p in prompts]
+
+        monkeypatch.setattr(tiny_model.model.generation_config, "repetition_penalty", 1.3)
+        raw = []
+        for p in prompts:
+            inputs = tiny_model.tokenizer(p, return_tensors="pt")
+            out = tiny_model.generate(
+                **inputs, max_new_tokens=16, pad_token_id=tiny_model.tokenizer.pad_token_id
+            )
+            raw.append(out[0, inputs["input_ids"].shape[1] :].tolist())
+        assert raw != clean
+
+        assert [
+            greedy_generate(tiny_model, p, 16, use_chat_template=False)[0] for p in prompts
+        ] == (clean)
 
 
 class TestReferenceSet:

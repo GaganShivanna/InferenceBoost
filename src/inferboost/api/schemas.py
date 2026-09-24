@@ -28,6 +28,7 @@ class GenerateRequest(BaseModel):
     temperature: float | None = Field(default=None, ge=0.0)
     top_p: float | None = Field(default=None, gt=0.0, le=1.0)
     top_k: int | None = Field(default=None, ge=0)
+    repetition_penalty: float | None = Field(default=None, gt=0.0)
     seed: int | None = None
     stop: list[str] | str | None = None
     ignore_eos: bool = False
@@ -48,6 +49,11 @@ class GenerateRequest(BaseModel):
             temperature=self.temperature if self.temperature is not None else defaults.temperature,
             top_p=self.top_p if self.top_p is not None else defaults.top_p,
             top_k=self.top_k if self.top_k is not None else defaults.top_k,
+            repetition_penalty=(
+                self.repetition_penalty
+                if self.repetition_penalty is not None
+                else defaults.repetition_penalty
+            ),
             seed=self.seed if self.seed is not None else defaults.seed,
             stop=stop,
             ignore_eos=self.ignore_eos,

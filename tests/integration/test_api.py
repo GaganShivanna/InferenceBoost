@@ -14,7 +14,9 @@ from typing import Any
 import pytest
 
 from inferboost.api import create_app
+from inferboost.api.schemas import GenerateRequest
 from inferboost.backends.base import InferenceBackend
+from inferboost.config import SamplingConfig
 from tests.integration.helpers import parse_sse, serve, serving_config, token_frames
 
 GREEDY = {"prompt": "The quick brown fox", "max_tokens": 8, "ignore_eos": True}
@@ -66,6 +68,12 @@ class TestGenerate:
         async with serve(app_for(backend, sampling={"max_tokens": 5})) as client:
             response = await client.post("/v1/generate", json={"prompt": "Hi", "ignore_eos": True})
         assert response.json()["completion_tokens"] == 5
+
+    def test_repetition_penalty_falls_back_to_the_server_default(self) -> None:
+        defaults = SamplingConfig(repetition_penalty=1.2)
+        assert GenerateRequest(prompt="a").sampling_params(defaults).repetition_penalty == 1.2
+        explicit = GenerateRequest(prompt="a", repetition_penalty=1.0)
+        assert explicit.sampling_params(defaults).repetition_penalty == 1.0
 
 
 class TestStreaming:

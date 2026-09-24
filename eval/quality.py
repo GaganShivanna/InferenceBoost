@@ -245,16 +245,15 @@ def greedy_generate(
     Goes through ``generate()`` rather than our engine on purpose: the
     reference must be independent of the code being tested, or a bug in the
     engine would be baked into the thing that validates it.
+
+    Plain greedy, whatever the checkpoint's generation_config says: a
+    repetition penalty baked into the reference would make every
+    configuration without one look like quality damage.
     """
     text = _apply_chat_template(loaded, prompt) if use_chat_template else prompt
     inputs = loaded.tokenizer(text, return_tensors="pt").to(loaded.device)
 
-    output = loaded.generate(
-        **inputs,
-        max_new_tokens=max_tokens,
-        do_sample=False,
-        pad_token_id=loaded.tokenizer.pad_token_id,
-    )
+    output = loaded.generate(**inputs, **loaded.plain_generation_kwargs(max_new_tokens=max_tokens))
     generated = output[0][inputs["input_ids"].size(1) :].tolist()
     return [int(t) for t in generated], loaded.decode(generated)
 

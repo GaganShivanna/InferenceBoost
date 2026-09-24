@@ -19,6 +19,7 @@ from transformers import (
     AutoConfig,
     AutoModelForCausalLM,
     AutoTokenizer,
+    GenerationConfig,
     PreTrainedModel,
     PreTrainedTokenizerBase,
 )
@@ -27,6 +28,48 @@ from inferboost.config import AppConfig
 from inferboost.device import DeviceCapabilities, detect, dtype_name, resolve_dtype
 
 logger = logging.getLogger(__name__)
+
+#: Every ``generate()`` option that changes which token is picked, at the value
+#: that makes it a no-op. ``None`` is the only "off" for several of them.
+_NEUTRAL_GENERATION_KWARGS: dict[str, Any] = {
+    "do_sample": False,
+    "num_beams": 1,
+    "num_beam_groups": 1,
+    "num_return_sequences": 1,
+    "penalty_alpha": None,
+    "dola_layers": None,
+    "guidance_scale": None,
+    "repetition_penalty": 1.0,
+    "encoder_repetition_penalty": 1.0,
+    "no_repeat_ngram_size": 0,
+    "encoder_no_repeat_ngram_size": 0,
+    "bad_words_ids": None,
+    "sequence_bias": None,
+    "min_length": 0,
+    "min_new_tokens": None,
+    "forced_bos_token_id": None,
+    "forced_eos_token_id": None,
+    "exponential_decay_length_penalty": None,
+    "suppress_tokens": None,
+    "begin_suppress_tokens": None,
+    "remove_invalid_values": False,
+    "renormalize_logits": False,
+    "watermarking_config": None,
+}
+
+#: The sampling-only warpers. ``generate()`` ignores them when ``do_sample`` is
+#: off, and logs a warning if they are set explicitly then, so they are only
+#: neutralised for sampled requests.
+_NEUTRAL_SAMPLING_KWARGS: dict[str, Any] = {
+    "temperature": 1.0,
+    "top_k": 0,
+    "top_p": 1.0,
+    "min_p": None,
+    "top_h": None,
+    "typical_p": 1.0,
+    "epsilon_cutoff": 0.0,
+    "eta_cutoff": 0.0,
+}
 
 
 @dataclass(frozen=True)
@@ -103,6 +146,29 @@ class LoadedModel:
         and still respects monkeypatching of the underlying model.
         """
         return self.model.generate
+
+    def plain_generation_kwargs(self, **overrides: Any) -> dict[str, Any]:
+        """``generate()`` kwargs for plain decoding, plus ``overrides``.
+
+        A checkpoint's ``generation_config`` fills in every option the caller
+        leaves unset, and it applies logits processors such as
+        ``repetition_penalty`` even under greedy (Qwen2.5-Instruct ships 1.1,
+        top_k 20, top_p 0.8). So every option that affects token choice is
+        passed explicitly. Kwargs rather than a ``GenerationConfig`` object:
+        ``generate()`` back-fills a passed config's ``None`` fields from the
+        model's, but applies kwargs last, so only kwargs can switch an option
+        back off to ``None``.
+        """
+        neutral = dict(_NEUTRAL_GENERATION_KWARGS)
+        if overrides.get("do_sample"):
+            neutral.update(_NEUTRAL_SAMPLING_KWARGS)
+        # Options this transformers version lacks would fall through to the
+        # model's forward() as unknown kwargs.
+        known = GenerationConfig()
+        kwargs = {k: v for k, v in neutral.items() if hasattr(known, k)}
+        kwargs["pad_token_id"] = self.tokenizer.pad_token_id
+        kwargs.update(overrides)
+        return kwargs
 
     @property
     def eos_token_ids(self) -> set[int]:

@@ -8,8 +8,15 @@ from __future__ import annotations
 
 import pytest
 import torch
+from transformers import RepetitionPenaltyLogitsProcessor
 
-from inferboost.engine.sampler import Sampler, apply_top_k, apply_top_p, make_generator
+from inferboost.engine.sampler import (
+    Sampler,
+    apply_repetition_penalty,
+    apply_top_k,
+    apply_top_p,
+    make_generator,
+)
 from inferboost.types import SamplingParams
 
 CPU = torch.device("cpu")
@@ -92,6 +99,71 @@ class TestSeeding:
         assert tokens[0] == 1
 
 
+class TestRepetitionPenalty:
+    @pytest.mark.parametrize("penalty", [1.3, 0.7, 2.0])
+    @pytest.mark.parametrize("seed", range(5))
+    def test_matches_huggingface(self, penalty: float, seed: int) -> None:
+        # Random logits straddle zero, and ids repeat, which exercises both
+        # branches and the "penalised once, however often" rule.
+        torch.manual_seed(seed)
+        logits = torch.randn(4, 50) * 3
+        history = torch.randint(0, 50, (4, 30))
+        expected = RepetitionPenaltyLogitsProcessor(penalty)(history, logits.clone())
+        for row in range(4):
+            ours = apply_repetition_penalty(logits[row], history[row].tolist(), penalty)
+            assert torch.equal(ours, expected[row])
+
+    def test_repeated_ids_are_penalised_once(self) -> None:
+        logits = torch.tensor([2.0, -2.0, 1.0])
+        out = apply_repetition_penalty(logits, [0, 0, 0, 1, 1], 2.0)
+        assert out.tolist() == [1.0, -4.0, 1.0]
+
+    def test_one_is_a_no_op(self) -> None:
+        logits = torch.randn(1, 20)
+        params = SamplingParams(repetition_penalty=1.0)
+        assert Sampler()(logits, [params], [None]) == Sampler()(logits, [GREEDY], [None])
+        assert torch.equal(apply_repetition_penalty(logits[0], [1, 2, 3], 1.0), logits[0])
+
+    def test_applies_under_greedy(self) -> None:
+        # Token 1 leads, but it is already in context and the penalty drops
+        # it below token 2 -- exactly what HF's greedy generate() does.
+        logits = torch.tensor([[0.0, 3.0, 2.5]])
+        penalised = SamplingParams(repetition_penalty=1.3)
+        assert Sampler()(logits, [GREEDY], [None]) == [1]
+        assert Sampler()(logits, [penalised], [None], [[1]]) == [2]
+
+    def test_negative_logits_are_pushed_further_down(self) -> None:
+        # Dividing a negative logit would *raise* it; HF multiplies instead.
+        logits = torch.tensor([[-1.0, -1.2]])
+        assert Sampler()(logits, [SamplingParams(repetition_penalty=1.5)], [None], [[0]]) == [1]
+
+    def test_is_per_row(self) -> None:
+        logits = torch.tensor([[0.0, 3.0, 2.5], [0.0, 3.0, 2.5]])
+        params = [SamplingParams(repetition_penalty=1.3), GREEDY]
+        assert Sampler()(logits, params, [None, None], [[1], [1]]) == [2, 1]
+        other_history = Sampler()(logits, params[:1] * 2, [None, None], [[1], [2]])
+        assert other_history == [2, 1]
+
+    def test_does_not_modify_the_callers_logits(self) -> None:
+        logits = torch.tensor([[0.0, 3.0, 2.5]])
+        before = logits.clone()
+        Sampler()(logits, [SamplingParams(repetition_penalty=1.3)], [None], [[1]])
+        assert torch.equal(logits, before)
+
+    def test_runs_before_sampling(self) -> None:
+        # top_k=1 keeps whatever leads *after* the penalty.
+        logits = torch.tensor([[0.0, 3.0, 2.5]]).repeat(50, 1)
+        params = [SamplingParams(temperature=1.0, top_k=1, repetition_penalty=1.3)] * 50
+        tokens = Sampler()(logits, params, [gen(i) for i in range(50)], [[1]] * 50)
+        assert set(tokens) == {2}
+
+    def test_missing_history_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="token_ids"):
+            Sampler()(torch.zeros(1, 4), [SamplingParams(repetition_penalty=1.2)], [None])
+
+
 def test_batch_mismatch_is_rejected() -> None:
     with pytest.raises(ValueError, match="mismatch"):
         Sampler()(torch.zeros(2, 4), [GREEDY], [None])
+    with pytest.raises(ValueError, match="mismatch"):
+        Sampler()(torch.zeros(1, 4), [GREEDY], [None], [[1], [2]])

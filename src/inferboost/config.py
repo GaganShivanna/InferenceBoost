@@ -113,6 +113,7 @@ class SamplingConfig(StrictModel):
     temperature: float = Field(default=0.0, ge=0.0)
     top_p: float = Field(default=1.0, gt=0.0, le=1.0)
     top_k: int = Field(default=0, ge=0, description="0 disables top-k")
+    repetition_penalty: float = Field(default=1.0, gt=0.0, description="1.0 disables it")
     seed: int | None = None
 
 

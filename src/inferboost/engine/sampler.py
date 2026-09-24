@@ -13,6 +13,11 @@ sampled before it in the same step. Each sequence therefore carries its own
 ``torch.Generator``, and rows are drawn one at a time from their own stream.
 The filtering order -- temperature, then top-k, then top-p -- follows HF's
 logits warpers so that the knobs mean the same thing on both backends.
+
+*Repetition penalty is a logits processor, not a warper.* HF applies it
+before any warper and under greedy decoding too, so it runs here before the
+greedy/sampled split. It needs each row's token history (prompt plus output),
+which is why the sampler takes it alongside the logits.
 """
 
 from __future__ import annotations
@@ -28,6 +33,23 @@ def make_generator(seed: int, device: torch.device) -> torch.Generator:
     generator = torch.Generator(device=device)
     generator.manual_seed(seed)
     return generator
+
+
+def apply_repetition_penalty(
+    logits: torch.Tensor, token_ids: Sequence[int], penalty: float
+) -> torch.Tensor:
+    """HF's ``RepetitionPenaltyLogitsProcessor`` on one 1-D row.
+
+    Every id already in the context is penalised once, however often it
+    occurs: negative logits are multiplied by ``penalty``, the rest divided,
+    so a penalty above 1 always makes the token less likely.
+    """
+    if penalty == 1.0 or not token_ids:
+        return logits
+    ids = torch.tensor(token_ids, dtype=torch.long, device=logits.device)
+    score = logits.gather(0, ids)
+    score = torch.where(score < 0, score * penalty, score / penalty)
+    return logits.scatter(0, ids, score)
 
 
 def apply_top_k(logits: torch.Tensor, top_k: int) -> torch.Tensor:
@@ -71,8 +93,13 @@ class Sampler:
         logits: torch.Tensor,
         params: Sequence[SamplingParams],
         generators: Sequence[torch.Generator | None],
+        token_ids: Sequence[Sequence[int]] | None = None,
     ) -> list[int]:
         """Pick one token per row of ``logits`` (``[batch, vocab]``).
+
+        ``token_ids`` is each row's context (prompt plus output so far). It is
+        only read for rows with a repetition penalty, and required if any
+        row has one.
 
         Returns host ints. The ``tolist()`` is the step's device
         synchronisation point, so token timestamps are taken after it.
@@ -82,7 +109,22 @@ class Sampler:
                 f"batch mismatch: {logits.shape[0]} rows, {len(params)} params, "
                 f"{len(generators)} generators"
             )
-        logits = logits.float()
+        if token_ids is not None and len(token_ids) != len(params):
+            raise ValueError(
+                f"batch mismatch: {len(params)} params, {len(token_ids)} token histories"
+            )
+        penalised = [i for i, p in enumerate(params) if p.repetition_penalty != 1.0]
+        if penalised and token_ids is None:
+            raise ValueError("repetition_penalty needs each row's token_ids")
+
+        # copy=True: the penalty writes rows in place and must not touch the
+        # caller's tensor.
+        logits = logits.to(torch.float32, copy=bool(penalised))
+        for i in penalised:
+            assert token_ids is not None
+            logits[i] = apply_repetition_penalty(
+                logits[i], token_ids[i], params[i].repetition_penalty
+            )
         chosen = torch.argmax(logits, dim=-1)
         for i, (p, g) in enumerate(zip(params, generators, strict=True)):
             if not p.is_greedy:

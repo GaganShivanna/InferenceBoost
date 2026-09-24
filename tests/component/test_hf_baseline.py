@@ -13,10 +13,12 @@ import asyncio
 from typing import Any
 
 import pytest
+import torch
 
 from inferboost.backends import create_backend
 from inferboost.backends.hf_baseline import HFBaselineBackend
 from inferboost.types import GenerationRequest, SamplingParams
+from tests.component.helpers import REPEAT_PRONE_PROMPTS, repeat_prone_ids
 
 
 @pytest.fixture(scope="module")
@@ -121,6 +123,84 @@ class TestDeterminism:
         a = await backend.generate(request(max_tokens=16, temperature=1.0, seed=1))
         b = await backend.generate(request(max_tokens=16, temperature=1.0, seed=2))
         assert a.token_ids != b.token_ids
+
+
+class TestGenerationConfigIsIgnored:
+    """Decoding is decided by SamplingParams alone, never by the checkpoint.
+
+    Qwen2.5-Instruct's generation_config carries repetition_penalty 1.1 and
+    sampling filters; ``generate()`` applies them unless told otherwise, which
+    broke greedy parity with the engine on the real model.
+    """
+
+    HOSTILE = {
+        "repetition_penalty": 1.3,
+        "no_repeat_ngram_size": 2,
+        "do_sample": True,
+        "temperature": 0.1,
+        "top_k": 1,
+        "top_p": 0.5,
+    }
+
+    def penalised_prompts(self, backend: Any) -> list[tuple[int, ...]]:
+        return [repeat_prone_ids(backend.model, p) for p in REPEAT_PRONE_PROMPTS]
+
+    def hostile(self, backend: Any, monkeypatch: Any) -> None:
+        gen_config = backend.model.model.generation_config
+        for key, value in self.HOSTILE.items():
+            monkeypatch.setattr(gen_config, key, value)
+
+    async def test_greedy_ignores_the_checkpoint_defaults(
+        self, backend: Any, monkeypatch: Any
+    ) -> None:
+        reqs = [
+            GenerationRequest(
+                prompt="", prompt_token_ids=ids, sampling=SamplingParams(max_tokens=16)
+            )
+            for ids in self.penalised_prompts(backend)
+        ]
+        clean = [(await backend.generate(r)).token_ids for r in reqs]
+
+        self.hostile(backend, monkeypatch)
+        # Unneutralised generate() really would be affected by the patch.
+        raw = []
+        for r in reqs:
+            ids = torch.tensor([r.prompt_token_ids])
+            out = backend.model.generate(
+                input_ids=ids,
+                attention_mask=torch.ones_like(ids),
+                max_new_tokens=16,
+                pad_token_id=backend.tokenizer.pad_token_id,
+            )
+            raw.append(out[0, ids.shape[1] :].tolist())
+        assert raw != clean
+
+        assert [(await backend.generate(r)).token_ids for r in reqs] == clean
+
+    async def test_sampling_ignores_the_checkpoint_filters(
+        self, backend: Any, monkeypatch: Any
+    ) -> None:
+        req = lambda: request(max_tokens=16, temperature=1.0, seed=7)  # noqa: E731
+        clean = (await backend.generate(req())).token_ids
+        self.hostile(backend, monkeypatch)
+        assert (await backend.generate(req())).token_ids == clean
+
+    def test_generate_kwargs_come_from_sampling_params(
+        self, backend: Any, monkeypatch: Any
+    ) -> None:
+        self.hostile(backend, monkeypatch)
+        greedy = backend._generation_kwargs(request())
+        assert greedy["repetition_penalty"] == 1.0
+        assert greedy["do_sample"] is False
+        assert greedy["no_repeat_ngram_size"] == 0
+
+        sampled = backend._generation_kwargs(
+            request(temperature=0.7, top_p=0.9, repetition_penalty=1.2)
+        )
+        assert sampled["do_sample"] is True
+        assert sampled["top_k"] == 0  # generate() would otherwise default to 50
+        assert (sampled["temperature"], sampled["top_p"]) == (0.7, 0.9)
+        assert sampled["repetition_penalty"] == 1.2
 
 
 class TestFinishReasons:

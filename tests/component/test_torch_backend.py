@@ -18,6 +18,7 @@ from inferboost.backends import create_backend
 from inferboost.backends.hf_baseline import HFBaselineBackend
 from inferboost.backends.torch_backend import TorchEngineBackend
 from inferboost.types import GenerationRequest, SamplingParams
+from tests.component.helpers import REPEAT_PRONE_PROMPTS, repeat_prone_ids
 
 pytestmark = pytest.mark.parity
 
@@ -95,6 +96,54 @@ class TestGreedyParity:
         assert len(ours.token_ids) == 64
         assert ours.token_ids == ref.token_ids
         assert ours.finish_reason == ref.finish_reason == "length"
+
+
+class TestRepetitionPenaltyParity:
+    """The engine's penalty must reproduce HF's, alone and inside a decode batch."""
+
+    PENALTY = 1.3
+
+    def requests(self, engine: Any, **sampling: Any) -> list[GenerationRequest]:
+        sampling.setdefault("max_tokens", 24)
+        return [
+            GenerationRequest(
+                prompt="",
+                prompt_token_ids=repeat_prone_ids(engine.engine.model, p),
+                sampling=SamplingParams(ignore_eos=True, **sampling),
+            )
+            for p in REPEAT_PRONE_PROMPTS
+        ]
+
+    async def test_the_penalty_changes_the_output(self, engine: Any) -> None:
+        # Without this the parity tests below could pass with the penalty
+        # silently ignored on both sides.
+        plain = self.requests(engine)
+        penalised = self.requests(engine, repetition_penalty=self.PENALTY)
+        for a, b in zip(plain, penalised, strict=True):
+            assert (await engine.generate(a)).token_ids != (await engine.generate(b)).token_ids
+
+    async def test_greedy_alone(self, hf: Any, engine: Any) -> None:
+        for req in self.requests(engine, repetition_penalty=self.PENALTY):
+            ref, ours = await both(hf, engine, req)
+            assert ours.token_ids == ref.token_ids
+
+    async def test_greedy_batched(self, hf: Any, engine: Any, monkeypatch: Any) -> None:
+        reqs = self.requests(engine, repetition_penalty=self.PENALTY)
+        # Mix in unpenalised rows so a penalty leaking across rows would show.
+        reqs += self.requests(engine)
+        decode_batch_sizes: list[int] = []
+        original = engine.engine.step
+
+        def step() -> Any:
+            out = original()
+            decode_batch_sizes.append(out.num_decode_seqs)
+            return out
+
+        monkeypatch.setattr(engine.engine, "step", step)
+        ours = await asyncio.gather(*(engine.generate(r) for r in reqs))
+        assert max(decode_batch_sizes) > 1
+        for req, result in zip(reqs, ours, strict=True):
+            assert result.token_ids == (await hf.generate(req)).token_ids
 
 
 class TestFinishReasons:
