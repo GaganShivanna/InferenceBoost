@@ -56,7 +56,13 @@ class LLMEngine:
         self.kv_cache = build_kv_cache(
             config, model.architecture, model.dtype, model.caps, model.max_model_len
         )
-        self.runner = ModelRunner(model, cast(KVStore, self.kv_cache))
+        graphs = config.optim.cuda_graphs and not config.optim.compile
+        if config.optim.cuda_graphs and config.optim.compile:
+            logger.warning(
+                "cuda_graphs ignored because torch.compile is on "
+                "(reduce-overhead already captures graphs)"
+            )
+        self.runner = ModelRunner(model, cast(KVStore, self.kv_cache), cuda_graphs=graphs)
         self.sampler = Sampler()
         self.scheduler = Scheduler(config.scheduler, self.kv_cache)
         self.eos_token_ids = frozenset(model.eos_token_ids)
@@ -174,16 +180,17 @@ class LLMEngine:
     def _append_token(
         self, seq: SequenceState, token_id: int, timestamp: float, output: StepOutput
     ) -> TokenEvent:
+        previous_ids = seq.output_token_ids
+        previous_text = seq.text
         seq.output_token_ids.append(token_id)
         seq.token_times.append(timestamp)
         if seq.first_token_time is None:
             seq.first_token_time = timestamp
 
-        # Decode the whole output and emit the delta: per-token decoding
-        # would split multi-byte characters across events.
-        full_text = self.model.decode(seq.output_token_ids)
-        delta = full_text[len(seq.text) :]
-        seq.text = full_text
+        # Incremental decode with a short lookback so multi-byte tokens stay
+        # intact without re-decoding the whole output on every step.
+        delta = self.model.decode_delta(previous_ids, token_id, previous_text)
+        seq.text = previous_text + delta
 
         sampling = seq.request.sampling
         reason: FinishReason | None = None

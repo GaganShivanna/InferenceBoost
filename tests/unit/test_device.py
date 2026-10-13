@@ -13,7 +13,14 @@ import logging
 import pytest
 import torch
 
-from inferboost.device import DeviceCapabilities, detect, dtype_name, resolve_dtype, seed_everything
+from inferboost.device import (
+    DeviceCapabilities,
+    detect,
+    dtype_name,
+    resolve_dtype,
+    seed_everything,
+    snapshot_cuda_memory,
+)
 
 
 def caps(**overrides: object) -> DeviceCapabilities:
@@ -36,6 +43,12 @@ class TestDetect:
 
     def test_cpu_preference_is_honoured(self) -> None:
         assert detect("cpu").kind == "cpu"
+
+    def test_cuda_memory_snapshot_is_none_without_cuda(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+        assert snapshot_cuda_memory() is None
 
     def test_cpu_reports_no_accelerator_features(self) -> None:
         cpu = detect("cpu")

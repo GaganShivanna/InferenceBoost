@@ -63,12 +63,17 @@ class WeightOnlyQuantLinear(nn.Module):
         return f"in_features={inn}, out_features={out}, bits={self.bits}"
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Dequantise in the GEMM output, not by materialising a full fp weight.
+        # ``W_fp = W_q * scale`` would write an [out, in] activation-sized
+        # tensor every decode step; ``y = x @ W_q^T; y * scale`` keeps the
+        # extra work to a vector of length ``out``.
         weight_q = cast(torch.Tensor, self.weight_q)
-        scale = cast(torch.Tensor, self.scale)
-        weight = weight_q.to(dtype=x.dtype) * scale.unsqueeze(1).to(dtype=x.dtype)
-        return functional.linear(
-            x, weight, None if self.bias is None else self.bias.to(dtype=x.dtype)
-        )
+        scale = cast(torch.Tensor, self.scale).to(dtype=x.dtype)
+        y = functional.linear(x, weight_q.to(dtype=x.dtype), None)
+        y = y * scale
+        if self.bias is not None:
+            y = y + self.bias.to(dtype=x.dtype)
+        return y
 
 
 def apply_quantization(module: nn.Module, mode: QuantMode) -> nn.Module:

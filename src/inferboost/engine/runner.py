@@ -57,6 +57,7 @@ from typing import Any, Protocol
 import torch
 from transformers import Cache
 
+from inferboost.engine.cuda_graphs import DecodeGraphPool
 from inferboost.models.loader import LoadedModel
 
 
@@ -142,7 +143,9 @@ class SlotCacheView(Cache):
 class ModelRunner:
     """Executes prefill and batched decode against the engine's KV cache."""
 
-    def __init__(self, model: LoadedModel, kv_cache: KVStore) -> None:
+    def __init__(
+        self, model: LoadedModel, kv_cache: KVStore, *, cuda_graphs: bool = False
+    ) -> None:
         self.model = model
         self.kv_cache = kv_cache
         self.device = model.device
@@ -152,7 +155,16 @@ class ModelRunner:
                 f"attention implementation {attn!r} cannot take the per-sequence 4-D masks "
                 "batched decode needs; use sdpa or eager"
             )
-        self._additive_mask = attn == "eager"
+        self.uses_additive_mask = attn == "eager"
+        self._additive_mask = self.uses_additive_mask
+        # Paged gather is a Python loop over block tables; graphs cannot replay it.
+        paged = hasattr(kv_cache, "block_size")
+        self.cuda_graphs = bool(
+            cuda_graphs and self.device.type == "cuda" and not paged
+        )
+        self._graph_pool: DecodeGraphPool | None = (
+            DecodeGraphPool(self) if self.cuda_graphs else None
+        )
 
     def _forward(self, **kwargs: Any) -> torch.Tensor:
         # Called through __call__ untyped: nn.Module's dynamic attributes make
@@ -222,6 +234,23 @@ class ModelRunner:
                 ~mask, torch.finfo(dtype).min
             )
 
+        if self._graph_pool is not None:
+            logits = self._graph_pool.decode(slot_t, pos_t, input_ids, mask, kv_len)
+        else:
+            logits = self.run_decode_forward(slot_t, pos_t, input_ids, mask, kv_len)
+        for s in slots:
+            self.kv_cache.lengths[s] += 1
+        return logits
+
+    def run_decode_forward(
+        self,
+        slot_t: torch.Tensor,
+        pos_t: torch.Tensor,
+        input_ids: torch.Tensor,
+        mask: torch.Tensor,
+        kv_len: int,
+    ) -> torch.Tensor:
+        """One decode forward; static addresses so a CUDA graph can capture it."""
         view = SlotCacheView(
             self.kv_cache, slots=slot_t, positions=pos_t, kv_len=kv_len, past_len=kv_len - 1
         )
@@ -231,8 +260,6 @@ class ModelRunner:
             attention_mask=mask,
             past_key_values=view,
         )
-        for s in slots:
-            self.kv_cache.lengths[s] += 1
         return logits[:, -1]
 
     def prefill_batch(

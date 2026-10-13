@@ -105,6 +105,7 @@ class OptimConfig(StrictModel):
     quantization: QuantMode = "none"
     attention: Literal["auto", "math", "sdpa", "flash", "mem_efficient"] = "auto"
     batched_prefill: bool = False
+    cuda_graphs: bool = False
 
 
 class SamplingConfig(StrictModel):

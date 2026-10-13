@@ -1,6 +1,6 @@
 # M5: continuous batching vs. the serialised baseline
 
-Status: **protocol fixed, measurement pending (Colab T4).**
+Status: **measured on Colab T4** (`m5_batching_colab-20261013-055600-2c6834`).
 
 The engine from M4/M5 (contiguous slot KV cache, FCFS admission, one batched
 decode forward for every running sequence, recompute preemption) against
@@ -60,4 +60,20 @@ lag) before quoting a number.
 
 ## Results (Colab T4)
 
-_Pending: filled in by the Colab notebook._
+Tesla T4, fp16, `short_colab` (32 requests × 128/128), 3 repeats, median
+output tokens/s. **0 failed requests. Drift ≈ 1.0.**
+
+| Load | HF `generate()` tok/s | Torch engine tok/s | Ratio |
+| --- | ---: | ---: | ---: |
+| `inf` | 31.8 | **756** | **23.8×** (gate ≥3×: pass) |
+| 1 req/s | 32.2 | 103 | 3.2× |
+| 0.3 req/s | 29.2 | 33.3 | arrival-capped |
+| 0.15 req/s | 16.6 | 16.9 | arrival-capped |
+
+At 0.15–1 req/s, engine TTFT p95 is 98–128 ms vs seconds to tens of seconds
+for serial HF. TPOT stays ~30 ms on both (0.5B decode on a T4). At `inf`,
+engine TTFT p50 is 1095 ms and goodput against the 1 s SLA is 0 — every
+request arrives at once; quote **throughput at `inf`**, SLA at **1 req/s**.
+
+This is the PyTorch baseline later M8 columns (paged KV, batched prefill,
+CUDA graphs, INT8) are judged against. Do not mix laptop MPS/CPU timings.

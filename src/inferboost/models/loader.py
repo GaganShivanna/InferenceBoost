@@ -197,6 +197,26 @@ class LoadedModel:
     def decode(self, token_ids: list[int], skip_special_tokens: bool = True) -> str:
         return str(self.tokenizer.decode(token_ids, skip_special_tokens=skip_special_tokens))
 
+    def decode_delta(
+        self, previous_ids: list[int], new_id: int, previous_text: str, lookback: int = 8
+    ) -> str:
+        """Text added by ``new_id``, without decoding the whole output.
+
+        A few tokens of lookback cover multi-byte pieces that only become
+        valid UTF-8 once the next token arrives. If the suffix decode disagrees
+        with a full decode (rare tokenizer edge), fall back to the full string.
+        """
+        start = max(0, len(previous_ids) - lookback)
+        stem_ids = previous_ids[start:]
+        stem = self.decode(stem_ids)
+        extended = self.decode([*stem_ids, new_id])
+        if extended.startswith(stem):
+            return extended[len(stem) :]
+        full = self.decode([*previous_ids, new_id])
+        if full.startswith(previous_text):
+            return full[len(previous_text) :]
+        return full[len(previous_text) :] if len(full) >= len(previous_text) else full
+
     def describe(self) -> str:
         arch = self.architecture
         gqa = (

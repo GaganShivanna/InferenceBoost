@@ -1,0 +1,4 @@
+# CUDA-graph the batched decode forward. CUDA + contiguous KV only.
+# Prefill stays eager. Ignored when torch.compile is also on.
+optim:
+  cuda_graphs: true

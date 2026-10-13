@@ -46,6 +46,15 @@ class TestTokenizer:
         assert tiny_model.eos_token_ids
         assert all(isinstance(i, int) for i in tiny_model.eos_token_ids)
 
+    def test_decode_delta_matches_full_decode(self, tiny_model: Any) -> None:
+        ids = tiny_model.encode("Hello world")
+        text = ""
+        so_far: list[int] = []
+        for token_id in ids:
+            text += tiny_model.decode_delta(so_far, token_id, text)
+            so_far.append(token_id)
+        assert text == tiny_model.decode(ids)
+
 
 class TestLengthClamping:
     def test_max_model_len_is_capped_by_position_embeddings(self, tiny_config: Any) -> None:

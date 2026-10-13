@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import abc
 import importlib
+import inspect
 from collections.abc import AsyncIterator, Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from inferboost.device import DeviceCapabilities
 from inferboost.types import GenerationRequest, GenerationResult, RequestMetrics, TokenEvent, now
@@ -24,6 +25,22 @@ if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase
 
     from inferboost.config import AppConfig
+
+
+def filter_callable_kwargs(fn: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Drop kwargs the callable's signature does not accept.
+
+    vLLM and TensorRT-LLM rename constructor fields across minor versions.
+    Passing only known names keeps one backend working on more than one wheel.
+    """
+    try:
+        signature = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return dict(kwargs)
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values()):
+        return dict(kwargs)
+    known = set(signature.parameters)
+    return {key: value for key, value in kwargs.items() if key in known}
 
 
 class BackendUnavailableError(RuntimeError):

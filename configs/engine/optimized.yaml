@@ -1,0 +1,6 @@
+# Serving-oriented overlay on the torch engine: keep continuous batching,
+# pack prefills, and CUDA-graph decode. Quality must still match greedy HF
+# for paged/contiguous layouts; this file does not change quantization.
+optim:
+  batched_prefill: true
+  cuda_graphs: true

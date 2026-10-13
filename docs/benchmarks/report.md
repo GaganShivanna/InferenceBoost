@@ -1,20 +1,23 @@
 # InferenceBoost report (M12)
 
-Status: **code complete through M11; GPU headline numbers pending Colab T4.**
+Status: **M5 measured on Colab T4 (23.8× HF at `inf`). M8 GPU columns pending a
+re-run of `m8_optim_colab`.**
 
 This is the one-page map of what the engine does, how to reproduce a number,
-and which numbers do not exist yet. Do not quote a throughput ratio from this
-file until [m5-batching.md](m5-batching.md) and [m8-optim.md](m8-optim.md)
-have a `## Results (Colab T4)` section filled by the notebook.
+and which numbers do not exist yet. The M5 saturating ratio lives in
+[m5-batching.md](m5-batching.md). Do not quote an M8 overlay (paged / graphs /
+INT8) until [m8-optim.md](m8-optim.md) has a `## Results (Colab T4)` section
+filled by the notebook.
 
 ## What it is
 
 A from-scratch PyTorch LLM serving engine: contiguous or paged KV cache,
 continuous batching (FCFS, recompute preemption), optional batched prefill,
-weight-only INT8/INT4, optional `torch.compile`, FastAPI + SSE, Prometheus /
-Grafana. HuggingFace `generate()` is the correctness oracle and the "before"
-baseline. vLLM is the production reference on the same harness. TensorRT-LLM
-is an optional skip on Colab T4; Triton serves our torch engine.
+CUDA-graph decode, weight-only INT8/INT4, optional `torch.compile`, FastAPI +
+SSE, Prometheus / Grafana. HuggingFace `generate()` is the correctness oracle
+and the "before" baseline. vLLM is the production reference on the same harness.
+TensorRT-LLM is compared when a built engine exists; otherwise the column skips.
+Triton serves our torch engine.
 
 Default model: `Qwen/Qwen2.5-0.5B-Instruct`. Laptop = correctness. Colab T4 =
 every performance number ([ADR 0001](../adr/0001-mps-not-a-benchmark-target.md)).
@@ -28,13 +31,13 @@ every performance number ([ADR 0001](../adr/0001-mps-not-a-benchmark-target.md))
 | M2 bench harness | yes | n/a |
 | M3 quality gates | yes | pending CUDA reference |
 | M4 engine + contiguous KV | yes | greedy match in tests |
-| M5 continuous batching | yes | pending Colab; gate ≥3× vs HF at `inf` |
+| M5 continuous batching | yes | **23.8×** vs HF at `inf` on T4 (756 vs 32 tok/s) |
 | M6 FastAPI / Prometheus | yes | n/a |
-| M7 profiler | yes | pending Colab |
-| M8 paged / compile / PTQ / batched prefill | yes | pending Colab |
-| M9 vLLM | yes (optional extra) | pending Colab + `.[vllm]` |
-| M10 Triton / TRT-LLM | Triton yes; TRT skip | skip on T4 |
-| M11 custom CUDA | dropped, no M7 evidence | — |
+| M7 profiler | yes | decode_heavy + hf_contrast on T4; prefill_heavy OOM'd, YAML lightened |
+| M8 paged / compile / PTQ / batched prefill / CUDA graphs | yes | pending Colab `m8_optim_colab` (1 repeat, 5 columns) |
+| M9 vLLM | yes (optional extra) | Colab `RUN_M9` on; numbers after T4 run |
+| M10 Triton / TRT-LLM | Triton yes; `LLM` API + in-notebook build | Colab `RUN_M10` on; skip only if wheel/build fails |
+| M11 custom CUDA | graphs in PyTorch; `.cu` dropped | T4 graph delta from M8 |
 | M12 this report + one-command repro | yes | headlines wait on Colab |
 
 ## One-command reproduce

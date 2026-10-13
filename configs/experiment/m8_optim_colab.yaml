@@ -1,21 +1,21 @@
-# M8 on a free Colab T4: contiguous engine vs paged KV vs batched prefill.
+# M8 on a free Colab T4: contiguous PyTorch engine vs one-change overlays.
 #
 # One variable per column, saturating load only. Finite Poisson rates are
 # arrival-capped (see m5_batching_colab.yaml) and would not isolate these
-# changes. Quality for paged and batched-prefill must match greedy HF; INT8
-# and compile are separate experiments (m8_quant, m8_compile) because they
-# are allowed to move quality / first-run compile time.
+# changes. Quality for paged, batched-prefill and CUDA graphs must match
+# greedy HF; INT8 is allowed to move quality (eval.quality).
 #
-# Estimated T4 wall time: ~15-20 min (3 engines x 3 repeats at inf).
+# One repeat: the 3-repeat × 3-engine matrix OOMs a free Colab session after M7.
+# Estimated T4 wall time: ~10-15 min (5 engines × 1 repeat at inf).
 name: m8_optim_colab
 description: >
-  M8 one-change-at-a-time on the M5 saturating cell: contiguous KV (the M5
-  engine), paged KV, and batched prefill. Same 32-request short_colab
-  workload. Quality is unchanged for these three; throughput and peak memory
-  are the measured axes.
+  One-change-at-a-time on the M5 saturating cell against the contiguous
+  PyTorch engine: paged KV, batched prefill, CUDA-graph decode, and
+  weight-only INT8. Same 32-request short_colab workload. Throughput, TTFT,
+  TPOT and GPU memory are the measured axes.
 
 mode: open_loop
-repeats: 3
+repeats: 1
 seed: 0
 
 engines:
@@ -25,6 +25,10 @@ engines:
     configs: [base, torch, paged]
   - name: torch-batched-prefill
     configs: [base, torch, batched_prefill]
+  - name: torch-cuda-graphs
+    configs: [base, torch, cuda_graphs]
+  - name: torch-int8
+    configs: [base, torch, int8]
 
 workloads: [short_colab]
 

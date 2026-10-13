@@ -39,7 +39,13 @@ from bench.workloads import WorkloadSpec, build_requests
 from inferboost.backends import create_backend
 from inferboost.backends.base import BackendUnavailableError, InferenceBackend
 from inferboost.config import AppConfig, StrictModel, load_config, load_yaml, repo_root
-from inferboost.device import detect, dtype_name, resolve_dtype, seed_everything
+from inferboost.device import (
+    detect,
+    dtype_name,
+    resolve_dtype,
+    seed_everything,
+    snapshot_cuda_memory,
+)
 from inferboost.manifest import RunManifest, new_run_id
 from inferboost.types import GenerationResult
 
@@ -161,6 +167,7 @@ async def run_cell(
         duration_s=outcome.duration_s,
         service_level=spec.sla.to_service_level(),
         labels=labels,
+        gpu_memory=snapshot_cuda_memory(),
     )
     return CellResult(labels=labels, summary=summary, outcome=outcome)
 

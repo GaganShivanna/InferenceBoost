@@ -169,6 +169,9 @@ class TestSpecs:
         decode = spec.scenarios[0]
         assert decode.workload == "short_colab" and decode.concurrency == 16
         assert spec.scenarios[1].workload == "long"
+        assert spec.scenarios[1].concurrency == 8
+        assert spec.record_shapes is False
+        assert spec.profile_memory is False
         for scenario in spec.scenarios:
             scenario.engine.build()  # every engine config resolves
 

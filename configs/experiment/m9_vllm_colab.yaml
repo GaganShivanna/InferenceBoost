@@ -1,13 +1,15 @@
-# M9: vLLM vs our engine on the M5 Colab workload. vLLM is optional so a
-# machine without the extra still produces a torch-engine column and a skip
-# record rather than failing the matrix.
+# M9: vLLM vs our engine on the M5 Colab saturating cell.
+#
+# One repeat so a free T4 can finish after M1/M5/M7/M8. vLLM is optional so a
+# missing wheel records a skip rather than failing the matrix.
 name: m9_vllm_colab
 description: >
   Same-session comparison of the torch engine against vLLM on short_colab
-  at saturating load. vLLM is the production reference we expect to lose to.
+  at saturating load. vLLM is the production reference. Throughput, TTFT,
+  TPOT and GPU memory are recorded for both columns.
 
 mode: open_loop
-repeats: 3
+repeats: 1
 seed: 0
 
 engines:

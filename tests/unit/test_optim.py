@@ -51,6 +51,24 @@ class TestQuantize:
         assert after.shape == before.shape
         assert torch.isfinite(after).all()
 
+    def test_int8_scales_the_gemm_output_not_a_full_weight(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        seen: dict[str, torch.Tensor] = {}
+
+        def fake_linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None) -> torch.Tensor:
+            seen["weight"] = weight
+            seen["bias"] = bias
+            return x @ weight.T
+
+        monkeypatch.setattr("inferboost.models.quantize.functional.linear", fake_linear)
+        net = TinyNet()
+        apply_quantization(net, "int8")
+        x = torch.randn(2, 8)
+        out = net.fc(x)
+        assert seen["bias"] is None
+        assert seen["weight"].shape == net.fc.weight_q.shape
+        # Output channels must still be rescaled.
+        assert out.shape == (2, 4)
+
 
 class TestCompile:
     def test_skipped_on_cpu_without_override(

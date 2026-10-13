@@ -123,8 +123,17 @@ class _ProfiledKVCache:
 
 
 class _ProfiledRunner(ModelRunner):
-    def __init__(self, model: LoadedModel, kv_cache: KVStore, phases: PhaseRecorder) -> None:
-        super().__init__(model, cast(KVStore, _ProfiledKVCache(kv_cache, phases)))
+    def __init__(
+        self,
+        model: LoadedModel,
+        kv_cache: KVStore,
+        phases: PhaseRecorder,
+        *,
+        cuda_graphs: bool = False,
+    ) -> None:
+        super().__init__(
+            model, cast(KVStore, _ProfiledKVCache(kv_cache, phases)), cuda_graphs=cuda_graphs
+        )
         self._phases = phases
 
     def _forward(self, **kwargs: Any) -> torch.Tensor:
@@ -168,7 +177,14 @@ class ProfiledLLMEngine(LLMEngine):
         # so replacing them loses no state. The real cache stays the one the
         # scheduler and engine see; the runner gets the timing proxy.
         self.scheduler = _ProfiledScheduler(config.scheduler, self.kv_cache, self.phases)
-        self.runner = _ProfiledRunner(model, cast(KVStore, self.kv_cache), self.phases)
+        # Graphs and the profiler both want exclusive control of the decode
+        # forward; a profile always measures the eager path.
+        self.runner = _ProfiledRunner(
+            model,
+            cast(KVStore, self.kv_cache),
+            self.phases,
+            cuda_graphs=False,
+        )
         self.sampler = _ProfiledSampler(self.phases)
 
     def step(self) -> StepOutput:

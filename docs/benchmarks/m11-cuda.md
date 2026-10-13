@@ -1,17 +1,20 @@
 # M11: custom CUDA
 
-Status: **dropped pending an M7 number.**
+Status: **custom `.cu` dropped; CUDA-graph decode shipped in PyTorch.**
 
-[m7-profile.md](m7-profile.md) says a kernel is built only if the profile
-shows the cost it removes, at the size in its "justified if" column. The
-candidates that would have been a kernel are CUDA graphs for decode, avoiding
-the per-step KV gather, and a paged-attention backend.
+[m7-profile.md](m7-profile.md) still says a *kernel* is built only if the
+profile shows the cost it removes. The candidates that would have been a
+kernel were CUDA graphs for decode, avoiding the per-step KV gather, and a
+paged-attention backend.
 
-M7's Colab cell has not written those numbers yet. Shipping a kernel without
-them would violate the rule this repository was built on. Completing M11 is
-recording that drop, not inventing a `.cu` file.
+CUDA graphs are now an engine knob (`optim.cuda_graphs`, contiguous KV,
+CUDA only) implemented with `torch.cuda.CUDAGraph` around the existing HF
+forward + slot cache, not a handwritten kernel. T4 tokens/s vs the eager
+PyTorch baseline come from `m8_optim_colab` (`torch-cuda-graphs` column).
+The profiler continues to measure the eager path so the two are comparable.
 
-If a later Colab profile shows `ib.cache_gather` / `aten::index_select` above
+A paged-attention kernel and a fused KV gather stay dropped until a later
+`decode_heavy` profile shows `ib.cache_gather` / `aten::index_select` above
 15% of decode device time, or GPU idle above 0.3 with hundreds of launches
-per step, this file is the place the reversal is written — with the scenario
-and field cited, the way M7 already requires.
+per step *after* graphs are on. Cite the scenario and field, the way M7
+already requires.

@@ -118,6 +118,7 @@ class BenchmarkSummary:
     drift_ratio: float | None = None
     labels: dict[str, Any] = field(default_factory=dict)
     errors: dict[str, int] = field(default_factory=dict)
+    gpu_memory: dict[str, int] | None = None
 
     @property
     def success_rate(self) -> float:
@@ -131,6 +132,7 @@ class BenchmarkSummary:
         duration_s: float,
         service_level: ServiceLevel | None = None,
         labels: dict[str, Any] | None = None,
+        gpu_memory: dict[str, int] | None = None,
     ) -> BenchmarkSummary:
         succeeded = [r for r in results if r.succeeded and r.metrics.output_tokens > 0]
         failed = [r for r in results if r not in succeeded]
@@ -172,6 +174,7 @@ class BenchmarkSummary:
             drift_ratio=service_time_drift(succeeded),
             labels=labels or {},
             errors=errors,
+            gpu_memory=gpu_memory,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -200,6 +203,7 @@ class BenchmarkSummary:
             "drift_ratio": self.drift_ratio,
             "labels": self.labels,
             "errors": self.errors,
+            "gpu_memory": self.gpu_memory,
         }
 
 

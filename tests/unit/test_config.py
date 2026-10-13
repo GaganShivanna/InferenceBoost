@@ -42,6 +42,7 @@ class TestDefaults:
         assert config.model.name == "Qwen/Qwen2.5-0.5B-Instruct"
         assert config.cache.kind == "contiguous"
         assert config.sampling.temperature == 0.0
+        assert config.optim.cuda_graphs is False
 
     def test_greedy_by_default(self) -> None:
         # Benchmarks compare token streams across configurations, which is only

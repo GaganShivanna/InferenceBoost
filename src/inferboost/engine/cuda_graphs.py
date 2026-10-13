@@ -1,0 +1,154 @@
+"""CUDA-graph capture for the batched decode forward.
+
+Decode is the hot path under continuous batching: one token per sequence, the
+same kernel sequence every step, and (on a T4) enough launches that the GPU
+can sit idle waiting for Python. A CUDA graph records those launches once per
+``(batch size, padded kv length)`` and replays them.
+
+Prefill is not graphed. Prompt lengths vary, and capturing them would freeze
+the wrong shape. Paged KV is not graphed either: its gather is a Python loop
+over block tables, which CUDA graphs cannot replay.
+
+Capture mutates the live cache at the current write positions with the same
+token the eager path would have written, then returns those logits; later
+steps copy new slot / position / token ids into the captured addresses and
+``replay()``. Failure to capture (unsupported op, allocator growth) disables
+graphs for the rest of the process and falls back to eager decode.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import torch
+
+if TYPE_CHECKING:
+    from inferboost.engine.runner import ModelRunner
+
+logger = logging.getLogger(__name__)
+
+#: Pad the attention length up to the next of these so a 129-token decode
+#: reuses the 256-token graph instead of capturing a new one every step.
+KV_BUCKETS: tuple[int, ...] = (64, 128, 256, 512, 1024, 2048)
+
+
+def kv_bucket(kv_len: int, max_model_len: int) -> int:
+    """Smallest bucket that can hold ``kv_len``, clamped to ``max_model_len``."""
+    for size in KV_BUCKETS:
+        if kv_len <= size:
+            return min(size, max_model_len)
+    return max_model_len
+
+
+@dataclass
+class CapturedDecode:
+    graph: torch.cuda.CUDAGraph
+    slots: torch.Tensor
+    positions: torch.Tensor
+    input_ids: torch.Tensor
+    mask: torch.Tensor
+    logits: torch.Tensor
+    kv_len: int
+
+
+class DecodeGraphPool:
+    """One captured graph per ``(batch, kv_bucket)`` seen at runtime."""
+
+    def __init__(self, runner: ModelRunner) -> None:
+        self._runner = runner
+        self._graphs: dict[tuple[int, int], CapturedDecode] = {}
+        self.disabled = False
+
+    def decode(
+        self,
+        slots: torch.Tensor,
+        positions: torch.Tensor,
+        input_ids: torch.Tensor,
+        mask: torch.Tensor,
+        kv_len: int,
+    ) -> torch.Tensor:
+        if self.disabled:
+            return self._runner.run_decode_forward(slots, positions, input_ids, mask, kv_len)
+
+        batch = int(slots.shape[0])
+        bucket = kv_bucket(kv_len, self._runner.kv_cache.max_model_len)
+        if bucket != kv_len:
+            mask = _pad_mask(mask, bucket, self._runner)
+        key = (batch, bucket)
+        captured = self._graphs.get(key)
+        if captured is None:
+            captured = self._capture(key, slots, positions, input_ids, mask, bucket)
+            if captured is None:
+                return self._runner.run_decode_forward(slots, positions, input_ids, mask, bucket)
+            return captured.logits[:batch].clone()
+
+        captured.slots.copy_(slots)
+        captured.positions.copy_(positions)
+        captured.input_ids.copy_(input_ids)
+        captured.mask.copy_(mask)
+        captured.graph.replay()
+        return captured.logits[:batch].clone()
+
+    def _capture(
+        self,
+        key: tuple[int, int],
+        slots: torch.Tensor,
+        positions: torch.Tensor,
+        input_ids: torch.Tensor,
+        mask: torch.Tensor,
+        kv_len: int,
+    ) -> CapturedDecode | None:
+        static_slots = slots.clone()
+        static_pos = positions.clone()
+        static_ids = input_ids.clone()
+        static_mask = mask.clone()
+        # Warmup so the caching allocator is done growing before capture.
+        for _ in range(3):
+            logits = self._runner.run_decode_forward(
+                static_slots, static_pos, static_ids, static_mask, kv_len
+            )
+        torch.cuda.synchronize()
+        graph = torch.cuda.CUDAGraph()
+        try:
+            with torch.cuda.graph(graph):
+                logits = self._runner.run_decode_forward(
+                    static_slots, static_pos, static_ids, static_mask, kv_len
+                )
+        except RuntimeError as exc:
+            logger.warning("CUDA graph capture failed for %s (%s); using eager decode", key, exc)
+            self.disabled = True
+            return None
+        captured = CapturedDecode(
+            graph=graph,
+            slots=static_slots,
+            positions=static_pos,
+            input_ids=static_ids,
+            mask=static_mask,
+            logits=logits,
+            kv_len=kv_len,
+        )
+        self._graphs[key] = captured
+        logger.info("captured CUDA graph for decode batch=%d kv_len=%d", key[0], key[1])
+        return captured
+
+
+def _pad_mask(mask: torch.Tensor, kv_len: int, runner: ModelRunner) -> torch.Tensor:
+    """Extend a ``[batch, 1, 1, current]`` decode mask to ``kv_len`` with blocked pad."""
+    current = mask.shape[-1]
+    if current == kv_len:
+        return mask
+    if current > kv_len:
+        return mask[..., :kv_len]
+    pad = kv_len - current
+    if runner.uses_additive_mask:
+        extra = torch.full(
+            (*mask.shape[:-1], pad),
+            torch.finfo(mask.dtype).min,
+            dtype=mask.dtype,
+            device=mask.device,
+        )
+    else:
+        extra = torch.zeros(*mask.shape[:-1], pad, dtype=mask.dtype, device=mask.device)
+    return torch.cat([mask, extra], dim=-1)

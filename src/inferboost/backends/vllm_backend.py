@@ -14,7 +14,12 @@ import logging
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
-from inferboost.backends.base import BackendUnavailableError, InferenceBackend, register_backend
+from inferboost.backends.base import (
+    BackendUnavailableError,
+    InferenceBackend,
+    filter_callable_kwargs,
+    register_backend,
+)
 from inferboost.backends.hf_baseline import _LoopLocks
 from inferboost.config import AppConfig
 from inferboost.device import detect, dtype_name, resolve_dtype
@@ -41,7 +46,7 @@ def _vllm_sampling(params: SamplingParams) -> Any:
         kwargs["top_k"] = params.top_k
     if params.repetition_penalty != 1.0:
         kwargs["repetition_penalty"] = params.repetition_penalty
-    return VLLMSamplingParams(**kwargs)
+    return VLLMSamplingParams(**filter_callable_kwargs(VLLMSamplingParams, kwargs))
 
 
 @register_backend("vllm")
@@ -88,16 +93,24 @@ class VLLMBackend(InferenceBackend):
                 ) from exc
 
             dtype = dtype_name(resolve_dtype(self.config.model.dtype, self.caps))
-            args = AsyncEngineArgs(
-                model=self.config.model.name,
-                tokenizer=self.config.model.tokenizer or self.config.model.name,
-                revision=self.config.model.revision,
-                dtype=dtype,
-                max_model_len=self.config.model.max_model_len,
-                gpu_memory_utilization=self.config.cache.memory_fraction,
-                trust_remote_code=self.config.model.trust_remote_code,
-                disable_log_stats=True,
-            )
+            kwargs: dict[str, Any] = {
+                "model": self.config.model.name,
+                "tokenizer": self.config.model.tokenizer or self.config.model.name,
+                "revision": self.config.model.revision,
+                "dtype": dtype,
+                "max_model_len": self.config.model.max_model_len,
+                "gpu_memory_utilization": self.config.cache.memory_fraction,
+                "trust_remote_code": self.config.model.trust_remote_code,
+                "disable_log_stats": True,
+                "max_num_seqs": self.config.scheduler.max_num_seqs,
+                "max_num_batched_tokens": self.config.scheduler.max_num_batched_tokens,
+            }
+            # vLLM CUDA graphs on Turing (T4, sm_75) often OOM a 16 GB card
+            # during capture; eager is the comparison that actually finishes.
+            cap = self.caps.compute_capability
+            if cap is not None and cap < (8, 0):
+                kwargs["enforce_eager"] = True
+            args = AsyncEngineArgs(**filter_callable_kwargs(AsyncEngineArgs, kwargs))
             engine = await asyncio.to_thread(AsyncLLMEngine.from_engine_args, args)
             self._engine = engine
             self._tokenizer = await asyncio.to_thread(self._load_tokenizer)

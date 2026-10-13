@@ -1,3 +1,3 @@
-# TensorRT-LLM comparison backend (M10). Optional; skipped unless the extra
-# is installed and INFERBOOST_TRT_ENGINE points at a built engine.
+# TensorRT-LLM comparison backend (M10).
+# Needs the extra plus INFERBOOST_TRT_ENGINE or INFERBOOST_TRT_BUILD=1.
 backend: trt

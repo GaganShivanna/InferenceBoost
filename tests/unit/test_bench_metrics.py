@@ -165,7 +165,11 @@ class TestSummary:
     def test_summary_is_json_serialisable(self) -> None:
         import json
 
-        json.dumps(BenchmarkSummary.from_results([result()], duration_s=1.0).to_dict())
+        payload = BenchmarkSummary.from_results(
+            [result()], duration_s=1.0, gpu_memory={"allocated_bytes": 1}
+        ).to_dict()
+        json.dumps(payload)
+        assert payload["gpu_memory"]["allocated_bytes"] == 1
 
 
 class TestServiceTimeDrift:

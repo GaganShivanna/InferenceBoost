@@ -11,10 +11,11 @@ right way.
 
 ## Status
 
-Code complete through M10. Custom CUDA (M11) is dropped until an M7 profile
-justifies it. **GPU headline numbers are not in this README** until Colab
-writes them into `docs/benchmarks/`. See
-[`docs/benchmarks/report.md`](docs/benchmarks/report.md).
+Code complete through M10. CUDA-graph decode is an opt-in engine knob;
+custom `.cu` (M11) stays dropped. **Colab T4 M5:** the contiguous PyTorch
+engine is **23.8×** HuggingFace `generate()` at saturation (756 vs 32 tok/s).
+M8 overlay numbers (paged KV, batched prefill, CUDA graphs, INT8) wait on
+`m8_optim_colab`. See [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
 
 Laptop = correctness. Colab T4 (or SLURM with the whole GPU) = every latency
 and throughput number ([ADR 0001](docs/adr/0001-mps-not-a-benchmark-target.md)).
@@ -24,7 +25,7 @@ and throughput number ([ADR 0001](docs/adr/0001-mps-not-a-benchmark-target.md)).
 | Path | What lives there |
 | --- | --- |
 | `src/inferboost/engine/` | Scheduler, KV cache (contiguous + paged), model runner, sampler |
-| `src/inferboost/backends/` | HF reference, our engine, vLLM, TensorRT-LLM (optional skip) |
+| `src/inferboost/backends/` | HF reference, our engine, vLLM, TensorRT-LLM (Colab tries install+build) |
 | `src/inferboost/api/` | FastAPI service with SSE token streaming |
 | `bench/` | Load generator, metrics, matrix runner, report generator |
 | `eval/` | Quality gates: perplexity and greedy-output agreement |

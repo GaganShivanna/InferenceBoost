@@ -214,6 +214,23 @@ def dtype_name(dtype: torch.dtype) -> str:
     return _NAME_BY_DTYPE.get(dtype, str(dtype).removeprefix("torch."))
 
 
+def snapshot_cuda_memory() -> dict[str, int] | None:
+    """Allocator stats for the current CUDA device, or ``None`` without CUDA.
+
+    ``allocated`` is live tensors; ``reserved`` includes the caching allocator's
+    slack; ``max_allocated`` is the high-water mark since the last reset.
+    Benchmark cells record this next to throughput so a KV/quant change is
+    judged on memory, not only tokens/s.
+    """
+    if not torch.cuda.is_available():
+        return None
+    return {
+        "allocated_bytes": int(torch.cuda.memory_allocated()),
+        "reserved_bytes": int(torch.cuda.memory_reserved()),
+        "max_allocated_bytes": int(torch.cuda.max_memory_allocated()),
+    }
+
+
 def synchronize(caps: DeviceCapabilities) -> None:
     """Block until queued accelerator work is done.
 

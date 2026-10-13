@@ -28,6 +28,8 @@ optim:
   compile: false
   quantization: none
   attention: auto
+  batched_prefill: false
+  cuda_graphs: false
 
 sampling:
   max_tokens: 128

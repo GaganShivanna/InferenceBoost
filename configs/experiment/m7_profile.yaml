@@ -34,8 +34,11 @@ schedule:
   warmup_steps: 3
   active_steps: 40
 
-record_shapes: true
-profile_memory: true
+# Colab T4 OOM'd (exit 137) with record_shapes+profile_memory and a
+# 16×1024 prefill_heavy window. The phase breakdown does not need those
+# tables; kernel names still appear in key_averages_self_cuda.txt.
+record_shapes: false
+profile_memory: false
 with_stack: false
 top_n: 25
 
@@ -49,12 +52,12 @@ scenarios:
     concurrency: 16
 
   - name: prefill_heavy
-    description: 1024 in / 32 out, 16 in flight
+    description: 1024 in / 32 out, 8 in flight (16 OOMs a 16 GB T4 under the profiler)
     engine:
       name: torch-engine
       configs: [base, torch]
     workload: long
-    concurrency: 16
+    concurrency: 8
 
   - name: hf_contrast
     description: stock HF generate(), serial; one profiler step = one request

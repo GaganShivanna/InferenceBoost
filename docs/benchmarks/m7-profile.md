@@ -1,6 +1,8 @@
 # M7 profile: where a step's time goes
 
-Status: **protocol fixed, measurement pending (Colab T4).**
+Status: **protocol fixed; Colab T4 ran decode_heavy + hf_contrast. prefill_heavy
+OOM'd at 16×1024 with ``profile_memory``; the experiment YAML now uses
+``profile_memory: false``, ``record_shapes: false``, and prefill concurrency 8.**
 
 M8 is a list of optimisations that each sound plausible. This milestone
 decides which of them get built, by profiling the engine before touching it.
@@ -14,12 +16,13 @@ before the numbers exist, so the numbers cannot renegotiate them.
 
 [`configs/experiment/m7_profile.yaml`](../../configs/experiment/m7_profile.yaml),
 on `Qwen/Qwen2.5-0.5B-Instruct`, fp16 (`dtype: auto` on a T4), with
-`torch.profiler` (CPU + CUDA activities, `record_shapes`, `profile_memory`).
+`torch.profiler` (CPU + CUDA activities; `record_shapes` and `profile_memory`
+off so a 16 GB T4 survives the window).
 
 | Scenario | Engine | Workload | In flight | Recorded steps |
 | --- | --- | --- | --- | --- |
 | `decode_heavy` | torch engine | `short_colab`: 128 in / 128 out | 16 | 40 (after 4 unrecorded + 3 warmup) |
-| `prefill_heavy` | torch engine | `long`: 1024 in / 32 out | 16 | 40 (after 4 + 3) |
+| `prefill_heavy` | torch engine | `long`: 1024 in / 32 out | 8 | 40 (after 4 + 3) |
 | `hf_contrast` | stock HF `generate()` | `short_colab` | 1 | 1 request (after 1 warmup) |
 
 The engine is held at 16 in-flight requests: after every step finished
@@ -140,15 +143,15 @@ Rules, fixed now:
 | Candidate | Justified if (decode_heavy unless noted) | Rejected if | Evidence | Verdict |
 | --- | --- | --- | --- | --- |
 | fp16 on T4 | already the default (`dtype: auto` resolves to float16 on sm_75; no bf16) | summary `dtype` is not float16 | `dtype` in `profile_summary.json` | no action; confirm |
-| CUDA graphs for decode | GPU `idle_fraction` > 0.3 **and** `kernel_launches.per_step` in the hundreds, i.e. the GPU waits on launches | `idle_fraction` < 0.15 (device-bound; graphs remove nothing) | `gpu.idle_fraction`, `kernel_launches.per_step`, `ib.decode` host vs `gpu_span_us` | _pending_ |
-| `torch.compile` (fusion) | many small elementwise kernels (norm, rotary, add/mul) together > 25% of self device time, or launches/step high as above | device time dominated by GEMM and attention | `top_ops.by_self_device`, `key_averages_by_shape.txt` | _pending_ |
-| Avoid per-step KV history gather/copy | `ib.cache_gather` + `aten::index_select` > 15% of decode device time, or DtoD bytes/step comparable to the KV live size | gather < 5% of decode device time | `phases.ib.cache_gather`, `top_ops` (`index_select`), `memcpy.DtoD` | _pending_ |
-| Paged KV cache | concurrency is capped by cache memory: slot clamp warning, `preempted` > 0, or `cuda_max_reserved_bytes` near device memory at the configured `max_num_seqs` | memory headroom at 32 slots (the contiguous cache is ~768 MiB at 2048 tokens x 32 slots for this model) and no preemption | `memory`, `workload_stats.preempted` | _pending_ |
-| Batched prefill | `prefill_heavy`: `ib.prefill` > 40% of step time **with** GPU idle > 0.3 during prefill-heavy steps (per-sequence prefills leave the GPU underfed) | prefill is device-bound (idle low): batching adds padding, not throughput | `prefill_heavy` `phases.ib.prefill`, `gpu.idle_fraction` | _pending_ |
-| INT8/INT4 weight PTQ | decode is device-bound (`idle_fraction` < 0.2) and weight GEMMs (`aten::mm`/`addmm`/`linear`) > 50% of self device time: bandwidth-bound on weights | GPU idle high (host-bound): smaller weights do not help a starved GPU | `gpu.idle_fraction`, `top_ops.by_self_device` | _pending_ |
-| Attention backend | attention kernels > 20% of decode device time, or the SDPA math fallback (`bmm` + `softmax`) appears instead of the mem-efficient kernel (T4 has no FlashAttention-2) | attention < 10% of device time | `top_ops.by_self_device`, `key_averages_by_shape.txt` | _pending_ |
-| Fewer host syncs | `sync_points.per_step` > 1 on the engine path (more than the sampler's one `tolist()`), or `host_scalar_reads` in the step | exactly one device sync per step | `sync_points` | _pending_ |
-| Incremental detokenisation | `ib.postprocess` > 10% of step time (full-text decode per token is O(n^2) in output length) | < 3% of step time | `phases.ib.postprocess` | _pending_ |
+| CUDA graphs for decode | GPU `idle_fraction` > 0.3 **and** `kernel_launches.per_step` in the hundreds, i.e. the GPU waits on launches | `idle_fraction` < 0.15 (device-bound; graphs remove nothing) | `gpu.idle_fraction`, `kernel_launches.per_step`, `ib.decode` host vs `gpu_span_us` | **built, opt-in** (`optim.cuda_graphs`, contiguous CUDA only). T4 delta still from `m8_optim_colab`. |
+| `torch.compile` (fusion) | many small elementwise kernels (norm, rotary, add/mul) together > 25% of self device time, or launches/step high as above | device time dominated by GEMM and attention | `top_ops.by_self_device`, `key_averages_by_shape.txt` | **built** (`m8_compile.yaml`); off the default Colab Run-all |
+| Avoid per-step KV history gather/copy | `ib.cache_gather` + `aten::index_select` > 15% of decode device time, or DtoD bytes/step comparable to the KV live size | gather < 5% of decode device time | `phases.ib.cache_gather`, `top_ops` (`index_select`), `memcpy.DtoD` | **dropped as a custom kernel**; contiguous `index_select` stays. Revisit if a later profile clears 15%. |
+| Paged KV cache | concurrency is capped by cache memory: slot clamp warning, `preempted` > 0, or `cuda_max_reserved_bytes` near device memory at the configured `max_num_seqs` | memory headroom at 32 slots (the contiguous cache is ~768 MiB at 2048 tokens x 32 slots for this model) and no preemption | `memory`, `workload_stats.preempted` | **built** (`cache.kind: paged`); measure memory vs contiguous on T4 |
+| Batched prefill | `prefill_heavy`: `ib.prefill` > 40% of step time **with** GPU idle > 0.3 during prefill-heavy steps (per-sequence prefills leave the GPU underfed) | prefill is device-bound (idle low): batching adds padding, not throughput | `prefill_heavy` `phases.ib.prefill`, `gpu.idle_fraction` | **built** (`optim.batched_prefill`) |
+| INT8/INT4 weight PTQ | decode is device-bound (`idle_fraction` < 0.2) and weight GEMMs (`aten::mm`/`addmm`/`linear`) > 50% of self device time: bandwidth-bound on weights | GPU idle high (host-bound): smaller weights do not help a starved GPU | `gpu.idle_fraction`, `top_ops.by_self_device` | **built**; INT8 now scales GEMM output instead of materialising a full fp weight |
+| Attention backend | attention kernels > 20% of decode device time, or the SDPA math fallback (`bmm` + `softmax`) appears instead of the mem-efficient kernel (T4 has no FlashAttention-2) | attention < 10% of device time | `top_ops.by_self_device`, `key_averages_by_shape.txt` | **dropped** (T4: SDPA mem-efficient, no FA2) |
+| Fewer host syncs | `sync_points.per_step` > 1 on the engine path (more than the sampler's one `tolist()`), or `host_scalar_reads` in the step | exactly one device sync per step | `sync_points` | _pending profile tables_ |
+| Incremental detokenisation | `ib.postprocess` > 10% of step time (full-text decode per token is O(n^2) in output length) | < 3% of step time | `phases.ib.postprocess` | **built** (lookback decode; full decode fallback) |
 
 The last two rows come from the instrumentation itself rather than the M8
 plan; they follow the same rule.

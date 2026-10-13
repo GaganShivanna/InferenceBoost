@@ -32,8 +32,9 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
    runtime while the benchmark and profile cells run. End to end is about
    **1.5-2 hours** on a T4 with default flags: setup, tests and the quality
    reference ~10 min, M1 ~25-35 min, M5 ~45-55 min, M7 ~5 min, M8 ~15-20 min,
-   M10 skip ~5 min. `RUN_M9 = True` adds a vLLM install and compare. Set
-   `RUN_M5` / `RUN_M7` / `RUN_M8` / `RUN_M10` to False to skip those stages;
+   M10 TensorRT-LLM install+build ~10-30 min (skip only if the wheel/compile
+   fails). `RUN_M9` and `RUN_M10` are on by default. Set
+   `RUN_M5` / `RUN_M7` / `RUN_M8` / `RUN_M9` / `RUN_M10` to False to skip those stages;
    `RUN_NSYS = True` adds an optional Nsight Systems capture.
 4. The last cell prints the branch it pushed, `colab-results/<run_id>`. Merge
    it locally:
