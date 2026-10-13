@@ -21,12 +21,16 @@ from __future__ import annotations
 import heapq
 import logging
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import torch
 
 from inferboost.config import AppConfig
 from inferboost.device import DeviceCapabilities
 from inferboost.models.loader import ModelArchitecture
+
+if TYPE_CHECKING:
+    from inferboost.engine.paged_cache import PagedKVCache
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +184,9 @@ class ContiguousKVCache:
     def num_free_slots(self) -> int:
         return self.allocator.num_free
 
+    def begin_schedule(self) -> None:
+        """No-op: a slot always has room up to ``max_model_len``."""
+
     def can_allocate(self, num_tokens: int) -> bool:
         return self.allocator.num_free > 0 and num_tokens <= self.max_model_len
 
@@ -244,3 +251,18 @@ class ContiguousKVCache:
         keys = self.keys[layer][:, :, :kv_len].index_select(0, slots)
         values = self.values[layer][:, :, :kv_len].index_select(0, slots)
         return keys, values
+
+
+def build_kv_cache(
+    config: AppConfig,
+    architecture: ModelArchitecture,
+    dtype: torch.dtype,
+    caps: DeviceCapabilities,
+    max_model_len: int,
+) -> ContiguousKVCache | PagedKVCache:
+    """Construct the KV cache named by ``config.cache.kind``."""
+    if config.cache.kind == "paged":
+        from inferboost.engine.paged_cache import PagedKVCache
+
+        return PagedKVCache.from_config(config, architecture, dtype, caps, max_model_len)
+    return ContiguousKVCache.from_config(config, architecture, dtype, caps, max_model_len)

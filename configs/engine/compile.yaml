@@ -1,0 +1,5 @@
+# torch.compile the HuggingFace module. CUDA only unless INFERBOOST_FORCE_COMPILE=1.
+optim:
+  compile: true
+  compile_mode: default
+  compile_dynamic: true

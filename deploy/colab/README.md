@@ -30,12 +30,11 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
 3. **Runtime > Run all.** If Colab asks whether the notebook may read your
    secrets, allow it. Keep the tab open and do not run anything else on the
    runtime while the benchmark and profile cells run. End to end is about
-   **1.5-1.75 hours** on a T4: setup, tests and the quality reference ~10 min,
-   M1 baseline ~25-35 min, M5 batching (both engines, plus the engine's
-   quality gates) ~45-55 min, M7 profile ~5 min. Set `RUN_M5 = False` and/or
-   `RUN_M7 = False` in the configuration cell to skip those stages (~40 min
-   without either); `RUN_NSYS = True` adds an optional, best-effort Nsight
-   Systems install and capture (a few more minutes).
+   **1.5-2 hours** on a T4 with default flags: setup, tests and the quality
+   reference ~10 min, M1 ~25-35 min, M5 ~45-55 min, M7 ~5 min, M8 ~15-20 min,
+   M10 skip ~5 min. `RUN_M9 = True` adds a vLLM install and compare. Set
+   `RUN_M5` / `RUN_M7` / `RUN_M8` / `RUN_M10` to False to skip those stages;
+   `RUN_NSYS = True` adds an optional Nsight Systems capture.
 4. The last cell prints the branch it pushed, `colab-results/<run_id>`. Merge
    it locally:
 

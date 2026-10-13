@@ -1,0 +1,29 @@
+# Triton Inference Server wrapping the InferenceBoost torch engine (M10).
+#
+#   docker compose -f deploy/compose/docker-compose.triton.yml up --build
+#
+# Requires the NVIDIA Container Toolkit. The server loads
+# deploy/triton/models/inferboost (Python backend).
+
+services:
+  triton:
+    image: nvcr.io/nvidia/tritonserver:24.08-py3
+    command: >
+      tritonserver
+      --model-repository=/models
+      --strict-model-config=false
+    volumes:
+      - ../triton/models:/models
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+      - "8002:8002"
+    environment:
+      INFERBOOST_TRITON_CONFIGS: base,torch
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

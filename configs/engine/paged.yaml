@@ -1,0 +1,4 @@
+# Paged KV cache. Layers on torch.yaml so a matrix against the contiguous
+# engine isolates cache.kind.
+cache:
+  kind: paged

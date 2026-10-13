@@ -1,0 +1,3 @@
+# Weight-only INT8 PTQ. Quality is judged by eval.quality, not by greedy match.
+optim:
+  quantization: int8

@@ -30,7 +30,7 @@ from inferboost.device import DeviceKind, DtypeName
 
 CacheKind = Literal["contiguous", "paged"]
 QuantMode = Literal["none", "int8", "int4"]
-BackendName = Literal["hf", "torch", "vllm"]
+BackendName = Literal["hf", "torch", "vllm", "trt"]
 
 
 def repo_root() -> Path:
@@ -104,6 +104,7 @@ class OptimConfig(StrictModel):
     compile_dynamic: bool = False
     quantization: QuantMode = "none"
     attention: Literal["auto", "math", "sdpa", "flash", "mem_efficient"] = "auto"
+    batched_prefill: bool = False
 
 
 class SamplingConfig(StrictModel):

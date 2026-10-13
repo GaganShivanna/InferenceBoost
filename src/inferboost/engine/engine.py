@@ -26,12 +26,13 @@ import logging
 import random
 import threading
 from collections.abc import AsyncIterator, Iterable
+from typing import cast
 
 import torch
 
 from inferboost.config import AppConfig
-from inferboost.engine.kv_cache import ContiguousKVCache
-from inferboost.engine.runner import ModelRunner
+from inferboost.engine.kv_cache import build_kv_cache
+from inferboost.engine.runner import KVStore, ModelRunner
 from inferboost.engine.sampler import Sampler, make_generator
 from inferboost.engine.scheduler import Scheduler
 from inferboost.engine.types import SequenceState, StepOutput
@@ -52,10 +53,10 @@ class LLMEngine:
     def __init__(self, config: AppConfig, model: LoadedModel) -> None:
         self.config = config
         self.model = model
-        self.kv_cache = ContiguousKVCache.from_config(
+        self.kv_cache = build_kv_cache(
             config, model.architecture, model.dtype, model.caps, model.max_model_len
         )
-        self.runner = ModelRunner(model, self.kv_cache)
+        self.runner = ModelRunner(model, cast(KVStore, self.kv_cache))
         self.sampler = Sampler()
         self.scheduler = Scheduler(config.scheduler, self.kv_cache)
         self.eos_token_ids = frozenset(model.eos_token_ids)
@@ -125,13 +126,24 @@ class LLMEngine:
             output = StepOutput(finished=list(plan.finished), num_preempted=len(plan.preempted))
             prefills, decodes = plan.prefills, plan.decodes
 
-            # Prefill runs per sequence: prompts differ in length, and packing
-            # them would need a varlen attention kernel. Decode is where
-            # batching pays, and there every running sequence shares one pass.
+            # Prefill is one sequence per forward unless optim.batched_prefill
+            # packs them. Decode is where batching always pays: every running
+            # sequence shares one pass.
             logits_parts: list[torch.Tensor] = []
-            for seq in prefills:
-                assert seq.slot is not None
-                logits_parts.append(self.runner.prefill(seq.slot, seq.all_token_ids).unsqueeze(0))
+            if prefills and self.config.optim.batched_prefill and len(prefills) > 1:
+                prefill_slots: list[int] = []
+                for seq in prefills:
+                    assert seq.slot is not None
+                    prefill_slots.append(seq.slot)
+                logits_parts.append(
+                    self.runner.prefill_batch(prefill_slots, [s.all_token_ids for s in prefills])
+                )
+            else:
+                for seq in prefills:
+                    assert seq.slot is not None
+                    logits_parts.append(
+                        self.runner.prefill(seq.slot, seq.all_token_ids).unsqueeze(0)
+                    )
             if decodes:
                 slots: list[int] = []
                 for seq in decodes:

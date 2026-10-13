@@ -75,6 +75,10 @@ class SchedulableCache(Protocol):
 
     def free(self, slot: int) -> None: ...
 
+    def begin_schedule(self) -> None:
+        """Reset per-step reservations. Default is a no-op."""
+        return None
+
 
 @dataclass
 class SchedulerOutput:
@@ -140,6 +144,7 @@ class Scheduler:
     # -- engine thread only ----------------------------------------------
 
     def schedule(self) -> SchedulerOutput:
+        self.cache.begin_schedule()
         out = SchedulerOutput()
         self._apply_aborts(out)
         self._reserve_growth(out)

@@ -1,0 +1,2 @@
+# vLLM comparison backend (M9). Requires the vllm extra and a CUDA device.
+backend: vllm

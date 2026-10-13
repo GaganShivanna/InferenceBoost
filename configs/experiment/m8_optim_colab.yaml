@@ -1,0 +1,37 @@
+# M8 on a free Colab T4: contiguous engine vs paged KV vs batched prefill.
+#
+# One variable per column, saturating load only. Finite Poisson rates are
+# arrival-capped (see m5_batching_colab.yaml) and would not isolate these
+# changes. Quality for paged and batched-prefill must match greedy HF; INT8
+# and compile are separate experiments (m8_quant, m8_compile) because they
+# are allowed to move quality / first-run compile time.
+#
+# Estimated T4 wall time: ~15-20 min (3 engines x 3 repeats at inf).
+name: m8_optim_colab
+description: >
+  M8 one-change-at-a-time on the M5 saturating cell: contiguous KV (the M5
+  engine), paged KV, and batched prefill. Same 32-request short_colab
+  workload. Quality is unchanged for these three; throughput and peak memory
+  are the measured axes.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: torch-paged
+    configs: [base, torch, paged]
+  - name: torch-batched-prefill
+    configs: [base, torch, batched_prefill]
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

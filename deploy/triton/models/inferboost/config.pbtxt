@@ -1,0 +1,14 @@
+name: "inferboost"
+backend: "python"
+max_batch_size: 1
+
+input [
+  { name: "prompt", data_type: TYPE_STRING, dims: [ 1 ] }
+  { name: "max_tokens", data_type: TYPE_INT32, dims: [ 1 ] }
+]
+
+output [
+  { name: "text", data_type: TYPE_STRING, dims: [ 1 ] }
+]
+
+instance_group [ { kind: KIND_GPU, count: 1 } ]

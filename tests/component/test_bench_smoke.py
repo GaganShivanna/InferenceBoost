@@ -26,8 +26,22 @@ async def smoke_run(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 class TestExperimentSpec:
     def test_shipped_experiments_load(self) -> None:
-        for name in ("smoke", "m1_baseline"):
+        for name in (
+            "smoke",
+            "m1_baseline",
+            "m8_optim_colab",
+            "m8_compile",
+            "m8_quant",
+            "m9_vllm_colab",
+            "m10_trt",
+        ):
             assert ExperimentSpec.load(name).name == name
+
+    def test_optional_engine_flag_parses(self) -> None:
+        spec = ExperimentSpec.load("m9_vllm_colab")
+        by_name = {e.name: e for e in spec.engines}
+        assert by_name["vllm"].optional is True
+        assert by_name["torch-engine"].optional is False
 
     def test_infinite_rate_parses_from_yaml(self) -> None:
         import math

@@ -9,7 +9,8 @@ the same code path plus the cost of the ranges themselves (a few
 microseconds each; the per-layer cache ranges are the densest).
 
 Ranges nest. ``ib.step`` covers one :meth:`LLMEngine.step`; inside it
-``ib.schedule``, ``ib.prefill`` (one per admitted sequence), ``ib.decode``
+``ib.schedule``, ``ib.prefill`` (once per admitted sequence, or once per
+batched-prefill forward), ``ib.decode``
 (one per step), ``ib.sample`` and ``ib.postprocess`` (one per emitted token:
 detokenise, stop checks, finish). Inside prefill/decode, ``ib.forward`` is
 the model call and ``ib.cache_write`` / ``ib.cache_gather`` are the per-layer
@@ -30,8 +31,7 @@ import torch
 
 from inferboost.config import AppConfig, SchedulerConfig
 from inferboost.engine.engine import LLMEngine
-from inferboost.engine.kv_cache import ContiguousKVCache
-from inferboost.engine.runner import ModelRunner
+from inferboost.engine.runner import KVStore, ModelRunner
 from inferboost.engine.sampler import Sampler
 from inferboost.engine.scheduler import SchedulableCache, Scheduler, SchedulerOutput
 from inferboost.engine.types import SequenceState, StepOutput
@@ -99,7 +99,7 @@ class _ProfiledKVCache:
     one ``lengths`` list, shared with the scheduler that holds the real cache.
     """
 
-    def __init__(self, inner: ContiguousKVCache, phases: PhaseRecorder) -> None:
+    def __init__(self, inner: KVStore, phases: PhaseRecorder) -> None:
         object.__setattr__(self, "_inner", inner)
         object.__setattr__(self, "_phases", phases)
 
@@ -123,10 +123,8 @@ class _ProfiledKVCache:
 
 
 class _ProfiledRunner(ModelRunner):
-    def __init__(
-        self, model: LoadedModel, kv_cache: ContiguousKVCache, phases: PhaseRecorder
-    ) -> None:
-        super().__init__(model, cast(ContiguousKVCache, _ProfiledKVCache(kv_cache, phases)))
+    def __init__(self, model: LoadedModel, kv_cache: KVStore, phases: PhaseRecorder) -> None:
+        super().__init__(model, cast(KVStore, _ProfiledKVCache(kv_cache, phases)))
         self._phases = phases
 
     def _forward(self, **kwargs: Any) -> torch.Tensor:
@@ -140,6 +138,12 @@ class _ProfiledRunner(ModelRunner):
     def decode(self, slots: Sequence[int], token_ids: Sequence[int]) -> torch.Tensor:
         with self._phases(DECODE):
             return super().decode(slots, token_ids)
+
+    def prefill_batch(
+        self, slots: Sequence[int], token_ids_list: Sequence[Sequence[int]]
+    ) -> torch.Tensor:
+        with self._phases(PREFILL):
+            return super().prefill_batch(slots, token_ids_list)
 
 
 class _ProfiledSampler(Sampler):
@@ -164,7 +168,7 @@ class ProfiledLLMEngine(LLMEngine):
         # so replacing them loses no state. The real cache stays the one the
         # scheduler and engine see; the runner gets the timing proxy.
         self.scheduler = _ProfiledScheduler(config.scheduler, self.kv_cache, self.phases)
-        self.runner = _ProfiledRunner(model, self.kv_cache, self.phases)
+        self.runner = _ProfiledRunner(model, cast(KVStore, self.kv_cache), self.phases)
         self.sampler = _ProfiledSampler(self.phases)
 
     def step(self) -> StepOutput:

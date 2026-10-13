@@ -23,12 +23,13 @@ criterion.
 
 Positions and masks
 -------------------
-*Prefill* runs one sequence at a time from an empty slot. We pass no
+*Prefill* of a single sequence runs from an empty slot. We pass no
 attention mask and the view reports an empty history, so transformers builds
 precisely the causal mask it would build for ``generate()``'s first step, and
 ``update`` returns the new keys/values themselves -- again what HF's own
 cache returns on its first call. Prefill is therefore numerically identical
-to the reference.
+to the reference. Several prefills can share one forward when
+``optim.batched_prefill`` is on; that path uses an explicit 4-D mask.
 
 *Decode* batches sequences of different lengths. Sequence ``i`` holds ``L_i``
 cached tokens, so its new token sits at position ``L_i``:
@@ -51,13 +52,38 @@ FlashAttention-2 cannot take 4-D masks and is rejected up front.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Protocol
 
 import torch
 from transformers import Cache
 
-from inferboost.engine.kv_cache import ContiguousKVCache
 from inferboost.models.loader import LoadedModel
+
+
+class KVStore(Protocol):
+    """The runner's view of a KV cache: slot lengths plus scatter/gather."""
+
+    lengths: list[int]
+    dtype: torch.dtype
+    device: torch.device
+    max_model_len: int
+
+    def write_prefill(
+        self, layer: int, slot: int, keys: torch.Tensor, values: torch.Tensor
+    ) -> None: ...
+
+    def write_decode(
+        self,
+        layer: int,
+        slots: torch.Tensor,
+        positions: torch.Tensor,
+        keys: torch.Tensor,
+        values: torch.Tensor,
+    ) -> None: ...
+
+    def read(
+        self, layer: int, slots: torch.Tensor, kv_len: int
+    ) -> tuple[torch.Tensor, torch.Tensor]: ...
 
 
 class SlotCacheView(Cache):
@@ -65,11 +91,12 @@ class SlotCacheView(Cache):
 
     def __init__(
         self,
-        kv_cache: ContiguousKVCache,
+        kv_cache: KVStore,
         slots: torch.Tensor,
         positions: torch.Tensor | None,
         kv_len: int,
         past_len: int,
+        prefill_lengths: Sequence[int] | None = None,
     ) -> None:
         # No HF layers: all storage is ours. With an empty layer list the base
         # class sizes the mask from the query alone, which is exactly right
@@ -80,6 +107,7 @@ class SlotCacheView(Cache):
         self._positions = positions
         self._kv_len = kv_len
         self._past_len = past_len
+        self._prefill_lengths = None if prefill_lengths is None else list(prefill_lengths)
         self._prefill_slot = int(slots[0]) if positions is None else -1
 
     def update(  # type: ignore[override]
@@ -91,7 +119,14 @@ class SlotCacheView(Cache):
         **kwargs: Any,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if self._positions is None:
-            self._kv.write_prefill(layer_idx, self._prefill_slot, key_states, value_states)
+            if self._prefill_lengths is None:
+                self._kv.write_prefill(layer_idx, self._prefill_slot, key_states, value_states)
+                return key_states, value_states
+            for i, slot in enumerate(self._slots.tolist()):
+                n = self._prefill_lengths[i]
+                self._kv.write_prefill(
+                    layer_idx, slot, key_states[i : i + 1, :, :n], value_states[i : i + 1, :, :n]
+                )
             return key_states, value_states
         self._kv.write_decode(layer_idx, self._slots, self._positions, key_states, value_states)
         return self._kv.read(layer_idx, self._slots, self._kv_len)
@@ -105,9 +140,9 @@ class SlotCacheView(Cache):
 
 
 class ModelRunner:
-    """Executes prefill and batched decode against a :class:`ContiguousKVCache`."""
+    """Executes prefill and batched decode against the engine's KV cache."""
 
-    def __init__(self, model: LoadedModel, kv_cache: ContiguousKVCache) -> None:
+    def __init__(self, model: LoadedModel, kv_cache: KVStore) -> None:
         self.model = model
         self.kv_cache = kv_cache
         self.device = model.device
@@ -199,3 +234,63 @@ class ModelRunner:
         for s in slots:
             self.kv_cache.lengths[s] += 1
         return logits[:, -1]
+
+    def prefill_batch(
+        self, slots: Sequence[int], token_ids_list: Sequence[Sequence[int]]
+    ) -> torch.Tensor:
+        """Prefill several sequences in one forward; return logits ``[batch, vocab]``.
+
+        Prompts are right-padded. A 4-D mask keeps pad positions out of
+        attention, and we read logits at each sequence's last real token so
+        padding does not change the sampled token. One-sequence prefills still
+        go through :meth:`prefill` so the M4 numerical path is untouched.
+        """
+        if len(slots) != len(token_ids_list) or not slots:
+            raise ValueError("prefill_batch needs one prompt per slot and at least one slot")
+        lengths = [len(ids) for ids in token_ids_list]
+        if min(lengths) == 0:
+            raise ValueError("cannot prefill an empty sequence")
+        max_n = max(lengths)
+        if max_n > self.kv_cache.max_model_len:
+            raise ValueError(f"{max_n} tokens exceed max_model_len={self.kv_cache.max_model_len}")
+
+        device = self.device
+        batch = len(slots)
+        input_ids = torch.zeros(batch, max_n, dtype=torch.long, device=device)
+        position_ids = torch.zeros(batch, max_n, dtype=torch.long, device=device)
+        for i, ids in enumerate(token_ids_list):
+            n = lengths[i]
+            input_ids[i, :n] = torch.tensor(list(ids), dtype=torch.long, device=device)
+            position_ids[i, :n] = torch.arange(n, device=device)
+
+        length_t = torch.tensor(lengths, dtype=torch.long, device=device)
+        q_idx = torch.arange(max_n, device=device)
+        k_idx = torch.arange(max_n, device=device)
+        causal = q_idx.view(1, 1, max_n, 1) >= k_idx.view(1, 1, 1, max_n)
+        valid_q = q_idx.view(1, 1, max_n, 1) < length_t.view(batch, 1, 1, 1)
+        valid_k = k_idx.view(1, 1, 1, max_n) < length_t.view(batch, 1, 1, 1)
+        mask = causal & valid_q & valid_k
+        if self._additive_mask:
+            dtype = self.kv_cache.dtype
+            mask = torch.zeros(mask.shape, dtype=dtype, device=device).masked_fill(
+                ~mask, torch.finfo(dtype).min
+            )
+
+        view = SlotCacheView(
+            self.kv_cache,
+            slots=torch.tensor(list(slots), dtype=torch.long, device=device),
+            positions=None,
+            kv_len=max_n,
+            past_len=0,
+            prefill_lengths=lengths,
+        )
+        logits = self._forward(
+            input_ids=input_ids,
+            position_ids=position_ids,
+            attention_mask=mask,
+            past_key_values=view,
+        )
+        for slot, n in zip(slots, lengths, strict=True):
+            self.kv_cache.lengths[slot] = n
+        last = length_t - 1
+        return logits[torch.arange(batch, device=device), last]

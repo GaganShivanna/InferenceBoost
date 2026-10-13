@@ -1,0 +1,28 @@
+# M10: TensorRT-LLM column. Always optional. On Colab T4 this records a skip.
+name: m10_trt
+description: >
+  Protocol for a TensorRT-LLM comparison on the same saturating short_colab
+  cell. The trt backend raises BackendUnavailableError unless tensorrt-llm is
+  installed and INFERBOOST_TRT_ENGINE is set; the harness then skips the
+  column. The runnable M10 path is deploy/triton wrapping the torch engine.
+
+mode: open_loop
+repeats: 1
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: tensorrt-llm
+    configs: [base, trt]
+    optional: true
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

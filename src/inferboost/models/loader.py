@@ -254,6 +254,11 @@ def load_model(config: AppConfig, caps: DeviceCapabilities | None = None) -> Loa
     )
     model.to(device)  # type: ignore[arg-type]  # transformers' decorator loses the overload
     model.eval()
+    from inferboost.models.compile import apply_compile
+    from inferboost.models.quantize import apply_quantization
+
+    apply_quantization(model, config.optim.quantization)
+    model = apply_compile(model, config, caps)
 
     max_model_len = min(config.model.max_model_len, architecture.max_position_embeddings)
     if max_model_len < config.model.max_model_len:

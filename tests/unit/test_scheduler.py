@@ -37,6 +37,9 @@ class FakeCache:
     def num_free_slots(self) -> int:
         return self.allocator.num_free
 
+    def begin_schedule(self) -> None:
+        return None
+
     def free_tokens(self) -> int:
         return self.token_budget - sum(self.used.values())
 

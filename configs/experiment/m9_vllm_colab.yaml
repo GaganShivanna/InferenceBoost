@@ -1,0 +1,28 @@
+# M9: vLLM vs our engine on the M5 Colab workload. vLLM is optional so a
+# machine without the extra still produces a torch-engine column and a skip
+# record rather than failing the matrix.
+name: m9_vllm_colab
+description: >
+  Same-session comparison of the torch engine against vLLM on short_colab
+  at saturating load. vLLM is the production reference we expect to lose to.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: vllm
+    configs: [base, vllm]
+    optional: true
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

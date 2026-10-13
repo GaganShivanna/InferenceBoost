@@ -37,7 +37,7 @@ from bench.loadgen import (
 from bench.metrics import BenchmarkSummary, ServiceLevel
 from bench.workloads import WorkloadSpec, build_requests
 from inferboost.backends import create_backend
-from inferboost.backends.base import InferenceBackend
+from inferboost.backends.base import BackendUnavailableError, InferenceBackend
 from inferboost.config import AppConfig, StrictModel, load_config, load_yaml, repo_root
 from inferboost.device import detect, dtype_name, resolve_dtype, seed_everything
 from inferboost.manifest import RunManifest, new_run_id
@@ -52,6 +52,7 @@ class EngineVariant(StrictModel):
     name: str
     configs: list[str] = ["base"]
     overrides: dict[str, Any] = {}
+    optional: bool = False
 
     def build(self) -> AppConfig:
         return load_config(*self.configs, overrides=self.overrides)
@@ -173,6 +174,7 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
     logger.info("experiment %s: %d cells -> %s", spec.name, spec.total_cells(), root)
 
     cells: list[CellResult] = []
+    skipped: list[dict[str, str]] = []
     records_path = root / "requests.jsonl"
     first_config: AppConfig | None = None
     first_dtype: str | None = None
@@ -180,8 +182,15 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
     with records_path.open("w", encoding="utf-8") as records:
         for variant in spec.engines:
             config = variant.build()
-            backend = create_backend(config)
-            await backend.start()
+            try:
+                backend = create_backend(config)
+                await backend.start()
+            except BackendUnavailableError as exc:
+                if not variant.optional:
+                    raise
+                logger.warning("skipping optional engine %s: %s", variant.name, exc)
+                skipped.append({"engine": variant.name, "reason": str(exc)})
+                continue
 
             if first_config is None:
                 first_config = config
@@ -207,7 +216,11 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
             finally:
                 await backend.stop()
 
-    assert first_config is not None  # an experiment with no engines fails validation
+    if first_config is None:
+        raise RuntimeError(
+            f"experiment {spec.name!r} started no engines "
+            f"(skipped: {', '.join(s['engine'] for s in skipped) or 'none'})"
+        )
 
     manifest = RunManifest.collect(
         first_config,
@@ -217,7 +230,11 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
         resolved_dtype=first_dtype,
         baseline_run_id=spec.baseline_run_id,
         notes=spec.description,
-        extra={"experiment": spec.model_dump(mode="json"), "num_cells": len(cells)},
+        extra={
+            "experiment": spec.model_dump(mode="json"),
+            "num_cells": len(cells),
+            "skipped_engines": skipped,
+        },
     )
     manifest.save(root)
 
@@ -229,6 +246,7 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
                 "description": spec.description,
                 "mode": spec.mode,
                 "baseline_engine": spec.baseline_engine,
+                "skipped_engines": skipped,
                 "sla": asdict(spec.sla.to_service_level()),
                 "cells": [c.to_dict() for c in cells],
             },

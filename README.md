@@ -1,40 +1,57 @@
 # InferenceBoost
 
-A production-oriented LLM inference engine built on PyTorch: continuous batching, explicit
-KV-cache management, and a benchmark harness that makes every performance claim reproducible.
+A from-scratch PyTorch LLM serving engine: continuous batching, explicit KV-cache
+management (contiguous or paged), and a benchmark harness that makes every
+performance claim reproducible.
 
-The point of this repository is not to beat vLLM. It is to build the serving machinery from
-first principles, measure every change against a fixed baseline, and keep the results that
-went the wrong way alongside the ones that went the right way.
+The point of this repository is not to beat vLLM. It is to build the serving
+machinery from first principles, measure every change against a fixed baseline,
+and keep the results that went the wrong way alongside the ones that went the
+right way.
 
 ## Status
 
-Under active construction. See `docs/benchmarks/` for measured results and
-`docs/adr/` for the decisions behind the design.
+Code complete through M10. Custom CUDA (M11) is dropped until an M7 profile
+justifies it. **GPU headline numbers are not in this README** until Colab
+writes them into `docs/benchmarks/`. See
+[`docs/benchmarks/report.md`](docs/benchmarks/report.md).
+
+Laptop = correctness. Colab T4 (or SLURM with the whole GPU) = every latency
+and throughput number ([ADR 0001](docs/adr/0001-mps-not-a-benchmark-target.md)).
 
 ## Layout
 
 | Path | What lives there |
 | --- | --- |
-| `src/inferboost/engine/` | Scheduler, KV cache, model runner, sampler |
-| `src/inferboost/backends/` | Pluggable backends behind one protocol (HF reference, our engine, vLLM) |
+| `src/inferboost/engine/` | Scheduler, KV cache (contiguous + paged), model runner, sampler |
+| `src/inferboost/backends/` | HF reference, our engine, vLLM, TensorRT-LLM (optional skip) |
 | `src/inferboost/api/` | FastAPI service with SSE token streaming |
 | `bench/` | Load generator, metrics, matrix runner, report generator |
 | `eval/` | Quality gates: perplexity and greedy-output agreement |
 | `configs/` | Engine, workload and experiment configurations |
-| `deploy/` | Docker, Prometheus/Grafana, SLURM and Colab runners |
+| `deploy/` | Docker, Prometheus/Grafana, Triton, SLURM, Colab |
 
-## Getting started
+## Reproduce
 
-Requires Python 3.12 (3.13 is also accepted, for Colab). Development happens on
-CPU or Apple MPS; GPU benchmarks run on Colab or a SLURM cluster. For Colab, open
-[`deploy/colab/inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) and
-use Run all; setup is in [`deploy/colab/README.md`](deploy/colab/README.md).
+**Correctness (laptop):**
 
 ```bash
 uv venv --python 3.12
 uv pip install -e ".[dev]"
 make test
+inferboost generate "Hello" -c tiny --max-tokens 8
+```
+
+**GPU numbers (the only numbers this repo will quote):**
+
+1. Open [`deploy/colab/inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) on a T4.
+2. Runtime > Run all. Setup: [`deploy/colab/README.md`](deploy/colab/README.md).
+3. Merge the `colab-results/<run_id>` branch it pushes.
+
+On a cluster with exclusive GPU access:
+
+```bash
+sbatch deploy/slurm/inferboost.sbatch
 ```
 
 ## Development
@@ -43,4 +60,5 @@ make test
 make lint     # ruff + mypy
 make test     # everything except GPU-marked tests
 make test-gpu # CUDA-only tests, run on a GPU box
+make bench EXP=m8_optim_colab
 ```

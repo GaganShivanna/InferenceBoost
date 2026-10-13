@@ -1,0 +1,27 @@
+# M8 compile experiment. CUDA; first repeat pays compile time, later repeats
+# measure the compiled graph. Not part of the default Colab Run-all because
+# compile can exhaust a free session on its own.
+name: m8_compile
+description: >
+  torch.compile vs the uncompiled torch engine at saturating load. Same
+  short_colab workload as M5/M8.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: torch-compile
+    configs: [base, torch, compile]
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

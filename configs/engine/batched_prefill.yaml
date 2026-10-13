@@ -1,0 +1,3 @@
+# Pack several prefills into one forward. Decode batching is unchanged.
+optim:
+  batched_prefill: true

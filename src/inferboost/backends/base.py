@@ -26,6 +26,15 @@ if TYPE_CHECKING:
     from inferboost.config import AppConfig
 
 
+class BackendUnavailableError(RuntimeError):
+    """An optional backend (vLLM, TensorRT-LLM) is not installed or cannot run here.
+
+    Distinct from a missing registry name: the config is valid, the machine
+    just does not have the extra. Optional experiment columns catch this and
+    skip the cell instead of failing the matrix.
+    """
+
+
 class InferenceBackend(abc.ABC):
     """Base class for anything that can turn prompts into token streams."""
 
@@ -120,6 +129,7 @@ _BACKEND_MODULES = {
     "hf": "inferboost.backends.hf_baseline",
     "torch": "inferboost.backends.torch_backend",
     "vllm": "inferboost.backends.vllm_backend",
+    "trt": "inferboost.backends.trt_backend",
 }
 
 

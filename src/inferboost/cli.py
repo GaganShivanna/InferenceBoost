@@ -44,7 +44,7 @@ def serve(
     config: list[str] = typer.Option(["base"], "--config", "-c", help=_CONFIG_HELP),
     host: str | None = typer.Option(None, help="Bind address (default: server.host)"),
     port: int | None = typer.Option(None, help="Port (default: server.port)"),
-    backend: str | None = typer.Option(None, help="hf | torch | vllm (default: config)"),
+    backend: str | None = typer.Option(None, help="hf | torch | vllm | trt (default: config)"),
     log_level: str | None = typer.Option(None, help="Default: observability.log_level"),
 ) -> None:
     """Serve the HTTP API: /v1/generate, /health, /ready, /metrics."""
@@ -72,7 +72,7 @@ def serve(
 def generate(
     prompt: str = typer.Argument(..., help="Prompt text"),
     config: list[str] = typer.Option(["base"], "--config", "-c", help=_CONFIG_HELP),
-    backend: str | None = typer.Option(None, help="hf | torch | vllm (default: config)"),
+    backend: str | None = typer.Option(None, help="hf | torch | vllm | trt (default: config)"),
     max_tokens: int | None = typer.Option(None, help="Default: sampling.max_tokens"),
     temperature: float | None = typer.Option(None, help="Default: sampling.temperature"),
     seed: int | None = typer.Option(None),

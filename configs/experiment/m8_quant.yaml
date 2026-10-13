@@ -1,0 +1,28 @@
+# M8 weight-only quantisation. Quality is the primary gate (eval.quality);
+# throughput is recorded so a quality regression can be weighed against speed.
+name: m8_quant
+description: >
+  INT8 and INT4 weight-only PTQ against the unquantised torch engine, at
+  saturating load.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: torch-int8
+    configs: [base, torch, int8]
+  - name: torch-int4
+    configs: [base, torch, int4]
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine
