@@ -1,0 +1,32 @@
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                            Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                  ib.hf_generate         0.00%       0.000us         0.00%       0.000us       0.000us        7.694s       449.58%        7.694s        7.694s             1  
+                                                                        aten::mm         4.87%     374.825ms         6.60%     507.956ms      40.911us     815.126ms        47.63%     815.187ms      65.656us         12416  
+void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4...         0.00%       0.000us         0.00%       0.000us       0.000us     401.350ms        23.45%     401.350ms      43.892us          9144  
+std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __...         0.00%       0.000us         0.00%       0.000us       0.000us     256.495ms        14.99%     256.495ms       2.004ms           128  
+                                                                     aten::copy_         4.18%     321.964ms        10.38%     798.515ms      22.802us     206.559ms        12.07%     206.620ms       5.900us         35020  
+                                                                       aten::mul         6.23%     479.612ms         9.71%     747.302ms      21.785us     150.393ms         8.79%     150.425ms       4.385us         34304  
+std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half...         0.00%       0.000us         0.00%       0.000us       0.000us     149.995ms         8.77%     149.995ms      49.211us          3048  
+                                                                     aten::addmm         4.05%     311.443ms         5.32%     409.454ms      44.429us     116.945ms         6.83%     116.961ms      12.691us          9216  
+void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4...         0.00%       0.000us         0.00%       0.000us       0.000us     114.338ms         6.68%     114.338ms      12.504us          9144  
+void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_c...         0.00%       0.000us         0.00%       0.000us       0.000us     108.945ms         6.37%     108.945ms       6.920us         15744  
+                                                                       aten::cat         2.28%     175.489ms         3.75%     288.710ms      22.783us      68.248ms         3.99%      68.261ms       5.387us         12672  
+                                                                       aten::add         3.12%     240.087ms         5.10%     392.245ms      20.846us      65.128ms         3.81%      65.128ms       3.461us         18816  
+void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocas...         0.00%       0.000us         0.00%       0.000us       0.000us      59.592ms         3.48%      59.592ms       4.830us         12337  
+                                                                      aten::mean         1.47%     112.738ms         2.12%     163.170ms      26.016us      58.327ms         3.41%      58.327ms       9.300us          6272  
+void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native...         0.00%       0.000us         0.00%       0.000us       0.000us      58.327ms         3.41%      58.327ms       9.300us          6272  
+                                                                       aten::bmm         2.58%     198.425ms         3.32%     255.448ms      40.728us      52.834ms         3.09%      52.834ms       8.424us          6272  
+void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocas...         0.00%       0.000us         0.00%       0.000us       0.000us      52.202ms         3.05%      52.202ms       8.496us          6144  
+void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add...         0.00%       0.000us         0.00%       0.000us       0.000us      45.387ms         2.65%      45.387ms       3.708us         12240  
+void at::native::vectorized_elementwise_kernel<4, at::native::float16_copy_ke...         0.00%       0.000us         0.00%       0.000us       0.000us      44.352ms         2.59%      44.352ms       3.500us         12672  
+void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anon...         0.00%       0.000us         0.00%       0.000us       0.000us      38.632ms         2.26%      38.632ms       6.239us          6192  
+void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<c...         0.00%       0.000us         0.00%       0.000us       0.000us      37.736ms         2.21%      37.736ms       4.060us          9295  
+                                                                       aten::neg         1.06%      81.267ms         1.73%     133.015ms      21.650us      29.505ms         1.72%      29.505ms       4.802us          6144  
+void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocas...         0.00%       0.000us         0.00%       0.000us       0.000us      29.505ms         1.72%      29.505ms       4.802us          6144  
+                                                                       aten::all         0.65%      49.812ms         0.96%      73.606ms      23.953us      28.719ms         1.68%      28.719ms       9.345us          3073  
+void at::native::reduce_kernel<512, 1, at::native::ReduceOp<bool, at::native:...         0.00%       0.000us         0.00%       0.000us       0.000us      28.719ms         1.68%      28.719ms       9.345us          3073  
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 7.694s
+Self CUDA time total: 1.711s
+

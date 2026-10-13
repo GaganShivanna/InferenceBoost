@@ -1,0 +1,1082 @@
+{
+  "run_id": "m1_baseline_colab-20261013-052023-d56a84",
+  "experiment": "m1_baseline_colab",
+  "description": "Stock HuggingFace generate() on a Colab T4 under Poisson arrivals, swept through the estimated saturation point. Requests serialise, so load turns into queueing delay rather than throughput. Session-sized variant of m1_baseline: same request shape, fewer requests, rates around the knee.\n",
+  "mode": "open_loop",
+  "baseline_engine": "hf-baseline",
+  "skipped_engines": [],
+  "sla": {
+    "ttft_ms": 1000.0,
+    "tpot_ms": 100.0
+  },
+  "cells": [
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.15,
+        "repeat": 0,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 248.71531755100006,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.12866115491032543,
+        "output_throughput": 16.468627828521655,
+        "total_token_throughput": 32.93725565704331,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 2307.2844154061922,
+          "std": 2566.2009230219396,
+          "min": 38.176466000038545,
+          "p50": 1672.7109778232716,
+          "p90": 4694.941473266886,
+          "p95": 7913.509627776172,
+          "p99": 8514.188394653333,
+          "max": 8598.100583372627
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 33.15410517962605,
+          "std": 2.9321779661590246,
+          "min": 30.423355267716907,
+          "p50": 32.29868007480353,
+          "p90": 35.85233836220499,
+          "p95": 35.94760113818888,
+          "p99": 42.53231320173224,
+          "max": 45.45502151181089
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 33.144067152805135,
+          "std": 7.778665687987387,
+          "min": 28.585496999994575,
+          "p50": 30.47712200003616,
+          "p90": 40.462750499989404,
+          "p95": 45.014580000022875,
+          "p99": 53.20625324996568,
+          "max": 144.86588099998698
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 6517.8557732187,
+          "std": 2659.7469457434136,
+          "min": 3906.1951344348813,
+          "p50": 5894.718377955713,
+          "p90": 10290.31851914623,
+          "p95": 11845.04866432618,
+          "p99": 12866.41723064337,
+          "max": 13152.71678537266
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.4375,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 4,
+        "drift_ratio": 0.978044692676236,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.15,
+          "repeat": 0,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.15,
+        "repeat": 1,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 275.87055022900006,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.1159964337383487,
+        "output_throughput": 14.847543518508633,
+        "total_token_throughput": 29.695087037017267,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 1775.4144590758187,
+          "std": 1882.618159988881,
+          "min": 37.88321399997585,
+          "p50": 1552.8293762674252,
+          "p90": 4812.580392299185,
+          "p95": 5241.012436796655,
+          "p99": 5418.927432530546,
+          "max": 5450.029440916069
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.09633461515743,
+          "std": 1.7438569182767905,
+          "min": 30.51179262992063,
+          "p50": 31.237930464566773,
+          "p90": 35.14348123858218,
+          "p95": 35.83876655354313,
+          "p99": 36.17699917732219,
+          "max": 36.263059346455925
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.08764191190937,
+          "std": 4.200565308706355,
+          "min": 28.618342999948254,
+          "p50": 30.467807999968954,
+          "p90": 38.02828050000927,
+          "p95": 42.66560674999482,
+          "p99": 48.676877059967865,
+          "max": 56.652858000006745
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 5851.6489552008115,
+          "std": 1947.0451110569022,
+          "min": 3924.6880826830193,
+          "p50": 5619.0395013017,
+          "p90": 9047.984201693203,
+          "p95": 9231.164259362566,
+          "p99": 9732.908533193477,
+          "max": 9885.98241660793
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.4375,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 3,
+        "drift_ratio": 0.9975865721000445,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.15,
+          "repeat": 1,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.15,
+        "repeat": 2,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 188.77321180899992,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.16951557741348114,
+        "output_throughput": 21.697993908925586,
+        "total_token_throughput": 43.39598781785117,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 2824.596761697368,
+          "std": 3276.535169657155,
+          "min": 40.132227999947645,
+          "p50": 1562.7023336448929,
+          "p90": 7018.155474000174,
+          "p95": 8621.511041984635,
+          "p99": 10748.831405092884,
+          "max": 10899.34421514613
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.61917395546253,
+          "std": 2.2169206371773233,
+          "min": 30.53736192913403,
+          "p50": 31.38608694094472,
+          "p90": 35.94652960472438,
+          "p95": 36.35876073897636,
+          "p99": 36.61713478275636,
+          "max": 36.65804474803198
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.610316469734244,
+          "std": 4.725303164371578,
+          "min": 28.538285999957225,
+          "p50": 30.608864999976504,
+          "p90": 39.17767320000396,
+          "p95": 43.457439249976915,
+          "p99": 49.686755689961025,
+          "max": 60.42752600001222
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 6967.231854041109,
+          "std": 3294.808768692341,
+          "min": 3944.0214426963394,
+          "p50": 5658.5643415879185,
+          "p90": 10992.185651702028,
+          "p95": 12810.908285558677,
+          "p99": 14965.773189569183,
+          "max": 15013.995942425936
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.4375,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 4,
+        "drift_ratio": 0.9789053242485741,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.15,
+          "repeat": 2,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.3,
+        "repeat": 0,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 144.83800806099998,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.2209364822700605,
+        "output_throughput": 28.279869730567743,
+        "total_token_throughput": 56.559739461135486,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 9249.587501406255,
+          "std": 6491.626086537872,
+          "min": 36.42510100007712,
+          "p50": 9772.648830861272,
+          "p90": 17082.67251007924,
+          "p95": 19036.76648457199,
+          "p99": 21117.556933573396,
+          "max": 21866.244259296764
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.10564052731308,
+          "std": 2.4099096041730594,
+          "min": 30.108779480315206,
+          "p50": 30.615509929133637,
+          "p90": 35.56060456692874,
+          "p95": 35.7810760397634,
+          "p99": 35.93418814393754,
+          "max": 35.94318720472547
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.09735017814959,
+          "std": 4.798158395308681,
+          "min": 28.386942999986786,
+          "p50": 29.962588499984122,
+          "p90": 38.59935950004001,
+          "p95": 43.192615549935454,
+          "p99": 49.46858766004197,
+          "max": 60.669583000162675
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 13327.003848375014,
+          "std": 6444.208946228099,
+          "min": 3902.2044010000627,
+          "p50": 13607.148736861178,
+          "p90": 21001.89191137931,
+          "p95": 22873.26557817207,
+          "p99": 24947.68304769342,
+          "max": 25690.059253296793
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.15625,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 7,
+        "drift_ratio": 1.00819134526368,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.3,
+          "repeat": 0,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.3,
+        "repeat": 1,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 142.9958789750001,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.2237826728250997,
+        "output_throughput": 28.64418212161276,
+        "total_token_throughput": 57.28836424322552,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 16275.318514897272,
+          "std": 10572.84422903739,
+          "min": 36.74199200008843,
+          "p50": 18780.23243838288,
+          "p90": 28133.85270930214,
+          "p95": 29763.173790346333,
+          "p99": 31654.52980276317,
+          "max": 32184.46625243223
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.38661706126948,
+          "std": 2.248099633706277,
+          "min": 30.01274367716536,
+          "p50": 31.137080118109523,
+          "p90": 35.93702271259841,
+          "p95": 36.02692740275557,
+          "p99": 36.19685517141643,
+          "max": 36.2560352283454
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.37746886811003,
+          "std": 4.72197850220536,
+          "min": 28.59418299999561,
+          "p50": 30.353049999916948,
+          "p90": 39.21413340001437,
+          "p95": 43.31757105002225,
+          "p99": 49.382201329935924,
+          "max": 59.69215400000394
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 20388.4188816785,
+          "std": 10577.093914687624,
+          "min": 3920.5921289999424,
+          "p50": 22601.378104382777,
+          "p90": 32123.44793717025,
+          "p95": 33698.31423094638,
+          "p99": 35570.762116803206,
+          "max": 36076.850054432274
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.09375,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 9,
+        "drift_ratio": 0.9941991841201533,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.3,
+          "repeat": 1,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 0.3,
+        "repeat": 2,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.4913515950002,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.24336201287641765,
+        "output_throughput": 31.15033764818146,
+        "total_token_throughput": 62.30067529636292,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 21011.779829583153,
+          "std": 8882.118120964275,
+          "min": 42.12767800004258,
+          "p50": 22615.960890557973,
+          "p90": 28987.298866578956,
+          "p95": 32353.654603790776,
+          "p99": 36128.52093823396,
+          "max": 37111.52231943015
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.062888925935226,
+          "std": 2.3339898094193603,
+          "min": 30.136035795276545,
+          "p50": 30.630095539370053,
+          "p90": 35.540927446456635,
+          "p95": 35.625402813386735,
+          "p99": 35.76272969771715,
+          "max": 35.79351677165426
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.05449376624015,
+          "std": 4.672651203059365,
+          "min": 28.461159000016778,
+          "p50": 29.982524500042018,
+          "p90": 38.6245585999177,
+          "p95": 42.80108159997553,
+          "p99": 49.50881313006903,
+          "max": 62.07392799979061
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 25083.76672317693,
+          "std": 8882.288994713403,
+          "min": 3948.888793000151,
+          "p50": 26786.50576955454,
+          "p90": 32863.31937727898,
+          "p95": 36583.72104849076,
+          "p99": 40010.983510683945,
+          "max": 41004.25017143016
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 10,
+        "drift_ratio": 0.9967685748693086,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 0.3,
+          "repeat": 2,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 1.0,
+        "repeat": 0,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.44459231099995,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.2434485849694562,
+        "output_throughput": 31.161418876090394,
+        "total_token_throughput": 62.32283775218079,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 44716.08227926871,
+          "std": 26828.047580453214,
+          "min": 35.77713699996821,
+          "p50": 42554.655221631605,
+          "p90": 81468.87647343897,
+          "p95": 85818.25212782013,
+          "p99": 90747.24361133136,
+          "max": 91906.58408578906
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.050269894192965,
+          "std": 2.4178232564794695,
+          "min": 29.870816629921844,
+          "p50": 30.665684114173175,
+          "p90": 35.65704469055052,
+          "p95": 35.88898622480371,
+          "p99": 36.047097837322255,
+          "max": 36.112992574802284
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.04200709645682,
+          "std": 4.644219450990494,
+          "min": 28.390495000166993,
+          "p50": 30.01198849995035,
+          "p90": 38.61250050001672,
+          "p95": 42.93790744999342,
+          "p99": 48.72793587992419,
+          "max": 60.629336999909356
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 48786.46655583122,
+          "std": 26819.372885746838,
+          "min": 3911.0792779999883,
+          "p50": 46452.89232763162,
+          "p90": 85375.09283783901,
+          "p95": 90085.93699652025,
+          "p99": 94578.29631779144,
+          "max": 95700.17779778913
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 24,
+        "drift_ratio": 1.003363630738886,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 1.0,
+          "repeat": 0,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 1.0,
+        "repeat": 1,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.26473117799992,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.24378216229770658,
+        "output_throughput": 31.204116774106442,
+        "total_token_throughput": 62.408233548212884,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 46537.05160060352,
+          "std": 28252.120391198045,
+          "min": 37.33231199998954,
+          "p50": 48949.940231300614,
+          "p90": 81705.59367669729,
+          "p95": 85302.75613310307,
+          "p99": 86295.20120034674,
+          "max": 86657.24005719357
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 31.993460449803273,
+          "std": 2.247175941510135,
+          "min": 29.953823976378644,
+          "p50": 30.699714019684816,
+          "p90": 35.32644615354438,
+          "p95": 35.50872077007867,
+          "p99": 35.778265361889616,
+          "max": 35.8283347165353
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 31.98467605757879,
+          "std": 4.607792531417464,
+          "min": 28.450930999952107,
+          "p50": 29.971105999948122,
+          "p90": 38.13775080011511,
+          "p95": 42.879856000024574,
+          "p99": 48.928206340081026,
+          "max": 63.42577700002039
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 50600.221077728536,
+          "std": 28242.26759611194,
+          "min": 3927.133061999939,
+          "p50": 52852.78346880057,
+          "p90": 85578.60081999727,
+          "p95": 89186.98150430313,
+          "p99": 90111.06437721677,
+          "max": 90478.37212519358
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 23,
+        "drift_ratio": 0.9934666871220004,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 1.0,
+          "repeat": 1,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": 1.0,
+        "repeat": 2,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.23134263200018,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.2438441865959919,
+        "output_throughput": 31.212055884286965,
+        "total_token_throughput": 62.42411176857393,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 50794.927775849996,
+          "std": 29366.010580331487,
+          "min": 45.48224400014078,
+          "p50": 52092.58746222906,
+          "p90": 88876.87826645387,
+          "p95": 94162.17624722731,
+          "p99": 98966.88662787527,
+          "max": 100220.76189112909
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 31.964157768946848,
+          "std": 1.2607223406411892,
+          "min": 30.195335960629528,
+          "p50": 32.320084606298884,
+          "p90": 33.57034765826795,
+          "p95": 33.70977087795194,
+          "p99": 34.04459843220493,
+          "max": 34.15560328346511
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 31.95605739074806,
+          "std": 4.555599618584442,
+          "min": 28.51165300012326,
+          "p50": 29.919192499960445,
+          "p90": 38.28366219997861,
+          "p95": 42.762211349952395,
+          "p99": 48.21577395007352,
+          "max": 57.45680099994388
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 54854.375812506245,
+          "std": 29365.50610214237,
+          "min": 4067.713799000103,
+          "p50": 56063.844235229,
+          "p90": 92759.37522875388,
+          "p95": 98330.5202336772,
+          "p99": 102943.41280888526,
+          "max": 104085.17658112918
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 26,
+        "drift_ratio": 1.0311286662078523,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": 1.0,
+          "repeat": 2,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": "inf",
+        "repeat": 0,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.0592403820001,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.24416439395443754,
+        "output_throughput": 31.253042426168005,
+        "total_token_throughput": 62.50608485233601,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 63607.0899803437,
+          "std": 38422.77916887785,
+          "min": 46.33426500004134,
+          "p50": 63671.68590349979,
+          "p90": 114525.39631930013,
+          "p95": 120608.60258589993,
+          "p99": 125830.30648768977,
+          "max": 127198.49778099978
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 31.930064486220058,
+          "std": 1.4685199976246488,
+          "min": 30.11705717322754,
+          "p50": 31.73342601574791,
+          "p90": 33.9480974708674,
+          "p95": 34.278307995669266,
+          "p99": 34.477813204724534,
+          "max": 34.481929614173175
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 31.921375865895637,
+          "std": 4.653598244157368,
+          "min": 28.43651100010902,
+          "p50": 29.830418500068845,
+          "p90": 38.53020629999264,
+          "p95": 42.84595270014506,
+          "p99": 48.73833570999522,
+          "max": 62.61709199998222
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 67662.20817009365,
+          "std": 38413.90201065848,
+          "min": 4243.656439999995,
+          "p50": 67732.39547299976,
+          "p90": 118405.69646030004,
+          "p95": 124729.63605089996,
+          "p99": 129851.21825917986,
+          "max": 131059.1948629999
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 32,
+        "drift_ratio": 0.9457451798864868,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": "inf",
+          "repeat": 0,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": "inf",
+        "repeat": 1,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.84887544899993,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.24270210793248534,
+        "output_throughput": 31.065869815358123,
+        "total_token_throughput": 62.13173963071625,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 63904.99308949997,
+          "std": 38613.78540900697,
+          "min": 57.99429099988629,
+          "p50": 63781.96787249999,
+          "p90": 115180.49958519993,
+          "p95": 121291.96181749985,
+          "p99": 126571.94056456003,
+          "max": 127980.3611540001
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.13897388139783,
+          "std": 2.3981628621862705,
+          "min": 30.014461590551974,
+          "p50": 30.572908779527634,
+          "p90": 35.562614997636445,
+          "p95": 35.63984482559106,
+          "p99": 35.66313638338681,
+          "max": 35.66654809448993
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.13056240477396,
+          "std": 4.76717849521343,
+          "min": 28.26262600001428,
+          "p50": 29.95931800001017,
+          "p90": 38.784122100014436,
+          "p95": 43.07545145013591,
+          "p99": 49.32821941973087,
+          "max": 60.53836000000956
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 67986.64277243748,
+          "std": 38615.83613016568,
+          "min": 4494.472494000092,
+          "p50": 67978.20608849998,
+          "p90": 119110.3762919001,
+          "p95": 125444.66645344999,
+          "p99": 130638.2979807199,
+          "max": 131848.82187499988
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 32,
+        "drift_ratio": 0.9979448223427498,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": "inf",
+          "repeat": 1,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    },
+    {
+      "labels": {
+        "engine": "hf-baseline",
+        "workload": "short_colab",
+        "mode": "open_loop",
+        "load_level": "inf",
+        "repeat": 2,
+        "backend": "hf",
+        "dtype": "float16",
+        "device": "cuda",
+        "harness_kept_up": true
+      },
+      "summary": {
+        "num_requests": 32,
+        "num_succeeded": 32,
+        "num_failed": 0,
+        "success_rate": 1.0,
+        "duration_s": 131.8590872929999,
+        "total_prompt_tokens": 4096,
+        "total_output_tokens": 4096,
+        "request_throughput": 0.24268331183647443,
+        "output_throughput": 31.063463915068727,
+        "total_token_throughput": 62.126927830137454,
+        "ttft_ms": {
+          "count": 32,
+          "mean": 64080.56327399985,
+          "std": 38618.978942569454,
+          "min": 38.7262889998965,
+          "p50": 64117.271789999904,
+          "p90": 115255.03283759991,
+          "p95": 121348.96624714974,
+          "p99": 126604.29368511992,
+          "max": 127994.40878199994
+        },
+        "tpot_ms": {
+          "count": 32,
+          "mean": 32.152337141239876,
+          "std": 2.4438150838260393,
+          "min": 30.072572157481286,
+          "p50": 30.56725373622025,
+          "p90": 35.55121031732296,
+          "p95": 35.62114640039246,
+          "p99": 35.68292831606263,
+          "max": 35.70943259842531
+        },
+        "itl_ms": {
+          "count": 4064,
+          "mean": 32.144169026574424,
+          "std": 4.726210167065675,
+          "min": 28.489999999692373,
+          "p50": 29.992534500024703,
+          "p90": 38.82857919993513,
+          "p95": 43.381580249752,
+          "p99": 48.799778900011,
+          "max": 62.27398100008941
+        },
+        "e2e_ms": {
+          "count": 32,
+          "mean": 68163.91009093731,
+          "std": 38600.45011622479,
+          "min": 4550.905108999814,
+          "p50": 68321.94851399981,
+          "p90": 119157.46901359985,
+          "p95": 125491.31504379997,
+          "p99": 130649.48815178979,
+          "max": 131859.04121999966
+        },
+        "queue_ms": null,
+        "goodput_ratio": 0.03125,
+        "service_level": {
+          "ttft_ms": 1000.0,
+          "tpot_ms": 100.0
+        },
+        "max_concurrent_requests": 32,
+        "drift_ratio": 0.996447045711431,
+        "labels": {
+          "engine": "hf-baseline",
+          "workload": "short_colab",
+          "mode": "open_loop",
+          "load_level": "inf",
+          "repeat": 2,
+          "backend": "hf",
+          "dtype": "float16",
+          "device": "cuda",
+          "harness_kept_up": true
+        },
+        "errors": {}
+      }
+    }
+  ]
+}

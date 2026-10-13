@@ -1,0 +1,32 @@
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                            Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                      ib.forward         0.00%       0.000us         0.00%       0.000us       0.000us     968.431ms       459.29%     968.431ms      60.527ms            16  
+                                                                        aten::mm         5.43%      54.080ms         6.93%      69.019ms      44.471us      77.509ms        36.76%      77.509ms      49.941us          1552  
+void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x...         0.00%       0.000us         0.00%       0.000us       0.000us      65.747ms        31.18%      65.747ms      24.460us          2688  
+                                                                     aten::copy_         3.01%      30.005ms         7.26%      72.336ms      25.834us      31.843ms        15.10%      31.843ms      11.372us          2800  
+                                              aten::_efficient_attention_forward         0.66%       6.557ms         1.63%      16.236ms      42.281us      31.232ms        14.81%      31.232ms      81.334us           384  
+fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKern...         0.00%       0.000us         0.00%       0.000us       0.000us      31.232ms        14.81%      31.232ms      81.334us           384  
+                                                                 ib.cache_gather         0.00%       0.000us         0.00%       0.000us       0.000us      26.551ms        12.59%      26.551ms      69.143us           384  
+void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocas...         0.00%       0.000us         0.00%       0.000us       0.000us      25.943ms        12.30%      25.943ms      23.500us          1104  
+                                                                  ib.cache_write         0.00%       0.000us         0.00%       0.000us       0.000us      22.735ms        10.78%      22.735ms      59.205us           384  
+                         turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn         0.00%       0.000us         0.00%       0.000us       0.000us      22.332ms        10.59%      22.332ms       1.396ms            16  
+                                                              aten::index_select         1.18%      11.751ms         3.08%      30.704ms      39.163us      17.396ms         8.25%      17.418ms      22.217us           784  
+void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::Half, long...         0.00%       0.000us         0.00%       0.000us       0.000us      17.212ms         8.16%      17.212ms      22.411us           768  
+                                                                       aten::mul         4.50%      44.813ms         7.14%      71.150ms      20.213us      11.342ms         5.38%      11.342ms       3.222us          3520  
+                                                                     aten::addmm         4.26%      42.471ms         5.62%      56.035ms      48.642us      10.570ms         5.01%      10.578ms       9.182us          1152  
+void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocas...         0.00%       0.000us         0.00%       0.000us       0.000us       8.056ms         3.82%       8.056ms       3.472us          2320  
+                                                                      aten::mean         1.39%      13.823ms         2.02%      20.085ms      25.618us       5.981ms         2.84%       5.981ms       7.629us           784  
+void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native...         0.00%       0.000us         0.00%       0.000us       0.000us       5.981ms         2.84%       5.981ms       7.629us           784  
+                                                          aten::_index_put_impl_         1.55%      15.483ms         3.01%      29.993ms      39.053us       5.586ms         2.65%       5.586ms       7.274us           768  
+void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us       5.586ms         2.65%       5.586ms       7.274us           768  
+                                                                       aten::add         2.92%      29.136ms         4.71%      46.924ms      20.226us       4.403ms         2.09%       4.403ms       1.898us          2320  
+void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_c...         0.00%       0.000us         0.00%       0.000us       0.000us       4.391ms         2.08%       4.391ms       5.381us           816  
+                                                                       ib.decode         0.00%       0.000us         0.00%       0.000us       0.000us       4.080ms         1.94%       4.080ms     255.030us            16  
+                                                                       aten::cat         1.19%      11.853ms         1.89%      18.874ms      23.592us       3.753ms         1.78%       3.753ms       4.692us           800  
+void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anon...         0.00%       0.000us         0.00%       0.000us       0.000us       3.196ms         1.52%       3.196ms       4.161us           768  
+void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add...         0.00%       0.000us         0.00%       0.000us       0.000us       3.080ms         1.46%       3.080ms       2.005us          1536  
+--------------------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 996.387ms
+Self CUDA time total: 210.856ms
+

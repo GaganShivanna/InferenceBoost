@@ -1,0 +1,1114 @@
+{
+  "schema_version": 1,
+  "run_id": "m7_profile-20261013-071957-0e8cec",
+  "profile": "m7_profile",
+  "mode": "torch",
+  "device": "cuda",
+  "device_name": "Tesla T4",
+  "dtype": "float16",
+  "measurement_valid": true,
+  "scenarios": {
+    "decode_heavy": {
+      "schema_version": 1,
+      "steps": {
+        "profiled": 16,
+        "engine_steps": 16,
+        "step_phase": "ib.step"
+      },
+      "phases": {
+        "ib.step": {
+          "count": 16,
+          "cpu_total_us": 987157.669,
+          "cpu_avg_us": 61697.3543125,
+          "gpu_span_us": 511.79499999999996,
+          "fraction_of_step": 1.0,
+          "parent": null
+        },
+        "ib.schedule": {
+          "count": 16,
+          "cpu_total_us": 432.952,
+          "cpu_avg_us": 27.0595,
+          "gpu_span_us": null,
+          "fraction_of_step": 0.00043858444663514033,
+          "parent": "ib.step"
+        },
+        "ib.prefill": {
+          "count": 0,
+          "cpu_total_us": 0,
+          "cpu_avg_us": 0.0,
+          "gpu_span_us": null,
+          "fraction_of_step": 0.0,
+          "parent": "ib.step"
+        },
+        "ib.decode": {
+          "count": 16,
+          "cpu_total_us": 950987.225,
+          "cpu_avg_us": 59436.7015625,
+          "gpu_span_us": 4410.988,
+          "fraction_of_step": 0.9633590001517782,
+          "parent": "ib.step"
+        },
+        "ib.sample": {
+          "count": 16,
+          "cpu_total_us": 20661.861,
+          "cpu_avg_us": 1291.3663125,
+          "gpu_span_us": 2069.178,
+          "fraction_of_step": 0.02093065945679241,
+          "parent": "ib.step"
+        },
+        "ib.postprocess": {
+          "count": 256,
+          "cpu_total_us": 8212.669,
+          "cpu_avg_us": 32.08073828125,
+          "gpu_span_us": null,
+          "fraction_of_step": 0.008319510912901595,
+          "parent": "ib.step"
+        },
+        "ib.forward": {
+          "count": 16,
+          "cpu_total_us": 940494.447,
+          "cpu_avg_us": 58780.9029375,
+          "gpu_span_us": 957867.202,
+          "fraction_of_step": 0.9527297173841842,
+          "parent": "ib.prefill|ib.decode"
+        },
+        "ib.cache_write": {
+          "count": 384,
+          "cpu_total_us": 64877.766,
+          "cpu_avg_us": 168.95251562500002,
+          "gpu_span_us": 22819.17500000001,
+          "fraction_of_step": 0.06572178694181831,
+          "parent": "ib.prefill|ib.decode"
+        },
+        "ib.cache_gather": {
+          "count": 384,
+          "cpu_total_us": 55710.376,
+          "cpu_avg_us": 145.07910416666667,
+          "gpu_span_us": 26785.013000000003,
+          "fraction_of_step": 0.0564351346795848,
+          "parent": "ib.prefill|ib.decode"
+        }
+      },
+      "step_breakdown": {
+        "step_cpu_total_us": 987157.669,
+        "step_cpu_avg_us": 61697.3543125,
+        "top_level_phases": [
+          "ib.schedule",
+          "ib.prefill",
+          "ib.decode",
+          "ib.sample",
+          "ib.postprocess"
+        ],
+        "covered_fraction": 0.9930477549681074,
+        "other_fraction": 0.006952245031892623
+      },
+      "top_ops": {
+        "by_self_cpu": [
+          {
+            "name": "cudaLaunchKernel",
+            "count": 16400,
+            "cpu_total_us": 134844.01900000265,
+            "self_cpu_us": 134844.01900000265,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::mm",
+            "count": 1552,
+            "cpu_total_us": 67920.9140000001,
+            "self_cpu_us": 52782.89500000379,
+            "device_total_us": 77512.79400000276,
+            "self_device_us": 77512.79400000276
+          },
+          {
+            "name": "aten::mul",
+            "count": 3520,
+            "cpu_total_us": 69775.01600000184,
+            "self_cpu_us": 43557.89599999963,
+            "device_total_us": 11349.657000000341,
+            "self_device_us": 11349.657000000341
+          },
+          {
+            "name": "aten::addmm",
+            "count": 1152,
+            "cpu_total_us": 56455.314999998816,
+            "self_cpu_us": 42375.781999997416,
+            "device_total_us": 10577.272999998268,
+            "self_device_us": 10569.209999998302
+          },
+          {
+            "name": "aten::copy_",
+            "count": 2800,
+            "cpu_total_us": 71288.32900000086,
+            "self_cpu_us": 29066.807000000234,
+            "device_total_us": 31838.218999997924,
+            "self_device_us": 31838.218999997924
+          },
+          {
+            "name": "aten::add",
+            "count": 2320,
+            "cpu_total_us": 46026.50099999622,
+            "self_cpu_us": 28541.77099999619,
+            "device_total_us": 4408.208999998921,
+            "self_device_us": 4408.208999998921
+          },
+          {
+            "name": "cuLaunchKernel",
+            "count": 2688,
+            "cpu_total_us": 26185.43000000003,
+            "self_cpu_us": 23982.713000000025,
+            "device_total_us": 8.062999999965541,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::empty",
+            "count": 4640,
+            "cpu_total_us": 23441.82900000539,
+            "self_cpu_us": 23441.82900000539,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "cudaMemcpyAsync",
+            "count": 80,
+            "cpu_total_us": 17571.5260000001,
+            "self_cpu_us": 17571.5260000001,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::_index_put_impl_",
+            "count": 768,
+            "cpu_total_us": 30327.187999998692,
+            "self_cpu_us": 15343.920999999693,
+            "device_total_us": 5587.189999998997,
+            "self_device_us": 5587.189999998997
+          },
+          {
+            "name": "aten::as_strided",
+            "count": 13984,
+            "cpu_total_us": 14357.924999999228,
+            "self_cpu_us": 14357.924999999228,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::mean",
+            "count": 784,
+            "cpu_total_us": 20552.723999999587,
+            "self_cpu_us": 14288.2199999999,
+            "device_total_us": 5998.330000001686,
+            "self_device_us": 5998.330000001686
+          },
+          {
+            "name": "aten::pow",
+            "count": 784,
+            "cpu_total_us": 20655.62100000043,
+            "self_cpu_us": 13275.8300000013,
+            "device_total_us": 1390.4720000004236,
+            "self_device_us": 1390.4720000004236
+          },
+          {
+            "name": "aten::linear",
+            "count": 2704,
+            "cpu_total_us": 174952.96899999958,
+            "self_cpu_us": 13259.044999999842,
+            "device_total_us": 88090.06700000103,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::cat",
+            "count": 800,
+            "cpu_total_us": 18829.02700000032,
+            "self_cpu_us": 11794.152000000748,
+            "device_total_us": 3752.5269999988386,
+            "self_device_us": 3752.5269999988386
+          },
+          {
+            "name": "aten::empty_strided",
+            "count": 1696,
+            "cpu_total_us": 11779.283999998892,
+            "self_cpu_us": 11779.283999998892,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::index_select",
+            "count": 784,
+            "cpu_total_us": 30616.691000000264,
+            "self_cpu_us": 11444.600999997881,
+            "device_total_us": 17418.815000000453,
+            "self_device_us": 17396.576000000394
+          },
+          {
+            "name": "aten::matmul",
+            "count": 1568,
+            "cpu_total_us": 85422.70700000046,
+            "self_cpu_us": 10975.836000000323,
+            "device_total_us": 77546.61600000295,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::transpose",
+            "count": 5792,
+            "cpu_total_us": 16967.140000005067,
+            "self_cpu_us": 10910.897000005538,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::neg",
+            "count": 768,
+            "cpu_total_us": 16090.469999999448,
+            "self_cpu_us": 9708.18599999981,
+            "device_total_us": 2462.6999999999434,
+            "self_device_us": 2462.6999999999434
+          },
+          {
+            "name": "aten::t",
+            "count": 2704,
+            "cpu_total_us": 19390.89499999773,
+            "self_cpu_us": 9348.104999995994,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::where",
+            "count": 768,
+            "cpu_total_us": 35387.570999999065,
+            "self_cpu_us": 9012.313999998447,
+            "device_total_us": 3923.850000000538,
+            "self_device_us": 1603.901000000118
+          },
+          {
+            "name": "aten::_to_copy",
+            "count": 1696,
+            "cpu_total_us": 68958.88699999852,
+            "self_cpu_us": 8778.219999998963,
+            "device_total_us": 5904.672000000653,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::reshape",
+            "count": 4288,
+            "cpu_total_us": 40523.664000002565,
+            "self_cpu_us": 8742.7830000012,
+            "device_total_us": 24927.388999998562,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::scaled_dot_product_attention",
+            "count": 384,
+            "cpu_total_us": 83433.84300000063,
+            "self_cpu_us": 8676.739000000234,
+            "device_total_us": 35847.236999997534,
+            "self_device_us": 0.0
+          }
+        ],
+        "by_self_device": [
+          {
+            "name": "aten::mm",
+            "count": 1552,
+            "cpu_total_us": 67920.9140000001,
+            "self_cpu_us": 52782.89500000379,
+            "device_total_us": 77512.79400000276,
+            "self_device_us": 77512.79400000276
+          },
+          {
+            "name": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8::Params)",
+            "count": 2688,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 65745.12500000105,
+            "self_device_us": 65745.12500000105
+          },
+          {
+            "name": "aten::copy_",
+            "count": 2800,
+            "cpu_total_us": 71288.32900000086,
+            "self_cpu_us": 29066.807000000234,
+            "device_total_us": 31838.218999997924,
+            "self_device_us": 31838.218999997924
+          },
+          {
+            "name": "aten::_efficient_attention_forward",
+            "count": 384,
+            "cpu_total_us": 15354.453000000092,
+            "self_cpu_us": 6237.231999998372,
+            "device_total_us": 31227.968000000033,
+            "self_device_us": 31227.968000000033
+          },
+          {
+            "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+            "count": 384,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 31227.968000000033,
+            "self_device_us": 31227.968000000033
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1})",
+            "count": 1104,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 25933.54699999727,
+            "self_device_us": 25933.54699999727
+          },
+          {
+            "name": "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+            "count": 16,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 22336.879000000008,
+            "self_device_us": 22336.879000000008
+          },
+          {
+            "name": "aten::index_select",
+            "count": 784,
+            "cpu_total_us": 30616.691000000264,
+            "self_cpu_us": 11444.600999997881,
+            "device_total_us": 17418.815000000453,
+            "self_device_us": 17396.576000000394
+          },
+          {
+            "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::Half, long, unsigned int, -1, -1, -1>(at::cuda::detail::TensorInfo<c10::Half, unsigned int>, at::cuda::detail::TensorInfo<c10::Half const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)",
+            "count": 768,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 17212.002000000444,
+            "self_device_us": 17212.002000000444
+          },
+          {
+            "name": "aten::mul",
+            "count": 3520,
+            "cpu_total_us": 69775.01600000184,
+            "self_cpu_us": 43557.89599999963,
+            "device_total_us": 11349.657000000341,
+            "self_device_us": 11349.657000000341
+          },
+          {
+            "name": "aten::addmm",
+            "count": 1152,
+            "cpu_total_us": 56455.314999998816,
+            "self_cpu_us": 42375.781999997416,
+            "device_total_us": 10577.272999998268,
+            "self_device_us": 10569.209999998302
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+            "count": 2320,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 8060.238999999883,
+            "self_device_us": 8060.238999999883
+          },
+          {
+            "name": "aten::mean",
+            "count": 784,
+            "cpu_total_us": 20552.723999999587,
+            "self_cpu_us": 14288.2199999999,
+            "device_total_us": 5998.330000001686,
+            "self_device_us": 5998.330000001686
+          },
+          {
+            "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)",
+            "count": 784,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 5998.330000001686,
+            "self_device_us": 5998.330000001686
+          },
+          {
+            "name": "aten::_index_put_impl_",
+            "count": 768,
+            "cpu_total_us": 30327.187999998692,
+            "self_cpu_us": 15343.920999999693,
+            "device_total_us": 5587.189999998997,
+            "self_device_us": 5587.189999998997
+          },
+          {
+            "name": "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1}>(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>, at::native::index_put_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1} const&, bool)::{lambda(int)#1}>(long, at::native::gpu_index_kernel<at::native::index_put_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1}>(at::TensorIteratorBase&, c10::ArrayRef<long>, c10::ArrayRef<long>, at::native::index_put_kernel_impl<at::native::OpaqueType<2> >(at::TensorIterator&, c10::ArrayRef<long>, c10::ArrayRef<long>)::{lambda(char*, char const*, long)#1} const&, bool)::{lambda(int)#1})",
+            "count": 768,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 5587.189999998997,
+            "self_device_us": 5587.189999998997
+          },
+          {
+            "name": "aten::add",
+            "count": 2320,
+            "cpu_total_us": 46026.50099999622,
+            "self_cpu_us": 28541.77099999619,
+            "device_total_us": 4408.208999998921,
+            "self_device_us": 4408.208999998921
+          },
+          {
+            "name": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+            "count": 816,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 4393.757000000853,
+            "self_device_us": 4393.757000000853
+          },
+          {
+            "name": "aten::cat",
+            "count": 800,
+            "cpu_total_us": 18829.02700000032,
+            "self_cpu_us": 11794.152000000748,
+            "device_total_us": 3752.5269999988386,
+            "self_device_us": 3752.5269999988386
+          },
+          {
+            "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 4, 64, 64>(at::native::(anonymous namespace)::OpaqueType<2u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 64, 64>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+            "count": 768,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 3196.2839999989083,
+            "self_device_us": 3196.2839999989083
+          },
+          {
+            "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul>)",
+            "count": 1536,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 3085.5180000001255,
+            "self_device_us": 3085.5180000001255
+          },
+          {
+            "name": "aten::neg",
+            "count": 768,
+            "cpu_total_us": 16090.469999999448,
+            "self_cpu_us": 9708.18599999981,
+            "device_total_us": 2462.6999999999434,
+            "self_device_us": 2462.6999999999434
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1})",
+            "count": 768,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 2462.6999999999434,
+            "self_device_us": 2462.6999999999434
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+            "count": 784,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 2034.8460000004216,
+            "self_device_us": 2034.8460000004216
+          },
+          {
+            "name": "aten::fill_",
+            "count": 1104,
+            "cpu_total_us": 14600.483999997054,
+            "self_cpu_us": 6627.825999996888,
+            "device_total_us": 2009.209999998673,
+            "self_device_us": 2009.209999998673
+          }
+        ]
+      },
+      "sync_points": {
+        "total": 65,
+        "per_step": 4.0625,
+        "device_syncs": 65,
+        "host_scalar_reads": 0,
+        "data_dependent_ops": 0,
+        "by_name": {
+          "cudaStreamSynchronize": 64,
+          "cudaDeviceSynchronize": 1,
+          "cudaEventSynchronize": 0,
+          "cudaMemcpy": 0,
+          "aten::item": 0,
+          "aten::_local_scalar_dense": 0,
+          "aten::nonzero": 0,
+          "aten::is_nonzero": 0
+        }
+      },
+      "kernel_launches": {
+        "total": 19088,
+        "per_step": 1193.0,
+        "by_name": {
+          "cudaLaunchKernel": 16400,
+          "cudaLaunchKernelExC": 0,
+          "cuLaunchKernel": 2688
+        }
+      },
+      "memcpy": {
+        "available": true,
+        "HtoD": {
+          "count": 48,
+          "bytes": 6144,
+          "time_us": 24.224000000000018
+        },
+        "DtoH": {
+          "count": 16,
+          "bytes": 2048,
+          "time_us": 22.399
+        },
+        "DtoD": {
+          "count": 16,
+          "bytes": 77791232,
+          "time_us": 511.76300000000003
+        },
+        "other": {},
+        "runtime_calls": {
+          "cudaMemcpyAsync": 80,
+          "cudaMemcpy": 0
+        }
+      },
+      "memory": {
+        "peak_allocated_bytes": {}
+      },
+      "gpu": {
+        "available": true,
+        "kernel_count": 19088,
+        "kernel_time_us": 210312.87658691406,
+        "busy_time_us": 210880.66821289062,
+        "wall_time_us": 988188.9060058594,
+        "idle_fraction": 0.7865988305158729
+      },
+      "scenario": {
+        "engine": "torch-engine",
+        "backend": "torch",
+        "workload": "short_colab",
+        "concurrency": 16,
+        "wait_steps": 4,
+        "warmup_steps": 3,
+        "active_steps": 16
+      },
+      "workload_stats": {
+        "steps": 16,
+        "prefill_seqs": 0,
+        "prefill_tokens": 0,
+        "decode_seqs": 256,
+        "mean_decode_batch": 16.0,
+        "tokens_emitted": 256,
+        "preempted": 0
+      },
+      "cuda_max_allocated_bytes": 1830651392,
+      "cuda_max_reserved_bytes": 1900019712,
+      "files": [
+        "trace.json",
+        "key_averages_self_cpu.txt",
+        "key_averages_self_cuda.txt"
+      ]
+    },
+    "hf_contrast": {
+      "schema_version": 1,
+      "steps": {
+        "profiled": 1,
+        "engine_steps": 1,
+        "step_phase": "ib.hf_generate"
+      },
+      "phases": {
+        "ib.hf_generate": {
+          "count": 1,
+          "cpu_total_us": 8289973.297,
+          "cpu_avg_us": 8289973.297,
+          "gpu_span_us": 8289628.966,
+          "fraction_of_step": 1.0,
+          "parent": null
+        }
+      },
+      "step_breakdown": {
+        "step_cpu_total_us": 8289973.297,
+        "step_cpu_avg_us": 8289973.297,
+        "top_level_phases": [],
+        "covered_fraction": null,
+        "other_fraction": null
+      },
+      "top_ops": {
+        "by_self_cpu": [
+          {
+            "name": "cudaLaunchKernel",
+            "count": 173313,
+            "cpu_total_us": 1555368.212999844,
+            "self_cpu_us": 1551451.6789998435,
+            "device_total_us": 14.623999999719672,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::mul",
+            "count": 34304,
+            "cpu_total_us": 803022.5819999683,
+            "self_cpu_us": 517812.54200000607,
+            "device_total_us": 150521.0179999172,
+            "self_device_us": 150489.851999917
+          },
+          {
+            "name": "aten::mm",
+            "count": 12416,
+            "cpu_total_us": 557903.0420000139,
+            "self_cpu_us": 413133.5440000358,
+            "device_total_us": 815467.8819999818,
+            "self_device_us": 815467.8819999818
+          },
+          {
+            "name": "aten::copy_",
+            "count": 35020,
+            "cpu_total_us": 841236.379000051,
+            "self_cpu_us": 347523.0100000474,
+            "device_total_us": 206745.72199992352,
+            "self_device_us": 206684.63499992335
+          },
+          {
+            "name": "aten::addmm",
+            "count": 9216,
+            "cpu_total_us": 454424.45300003234,
+            "self_cpu_us": 345502.1710000123,
+            "device_total_us": 117018.08599997472,
+            "self_device_us": 117001.89499997415
+          },
+          {
+            "name": "aten::add",
+            "count": 18816,
+            "cpu_total_us": 422016.84000001935,
+            "self_cpu_us": 262085.8710000675,
+            "device_total_us": 65184.68899997069,
+            "self_device_us": 65184.68899997069
+          },
+          {
+            "name": "aten::bmm",
+            "count": 6272,
+            "cpu_total_us": 276903.16599998454,
+            "self_cpu_us": 213435.53300003416,
+            "device_total_us": 52833.8499999773,
+            "self_device_us": 52833.8499999773
+          },
+          {
+            "name": "aten::empty_strided",
+            "count": 28597,
+            "cpu_total_us": 206590.32300001252,
+            "self_cpu_us": 206590.32300001252,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::cat",
+            "count": 12672,
+            "cpu_total_us": 303438.5320000011,
+            "self_cpu_us": 190727.50999997222,
+            "device_total_us": 68274.82999999385,
+            "self_device_us": 68265.61399999383
+          },
+          {
+            "name": "cudaMemcpyAsync",
+            "count": 517,
+            "cpu_total_us": 184792.72999999172,
+            "self_cpu_us": 184792.72999999172,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::matmul",
+            "count": 18688,
+            "cpu_total_us": 1118338.7199999758,
+            "self_cpu_us": 158752.5060000185,
+            "device_total_us": 868301.7319999592,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::_to_copy",
+            "count": 28596,
+            "cpu_total_us": 1081304.5139999562,
+            "self_cpu_us": 147186.00899988046,
+            "device_total_us": 153687.04399995296,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::mean",
+            "count": 6272,
+            "cpu_total_us": 177965.5300000204,
+            "self_cpu_us": 124529.35600003779,
+            "device_total_us": 58421.143000022144,
+            "self_device_us": 58421.143000022144
+          },
+          {
+            "name": "aten::linear",
+            "count": 21632,
+            "cpu_total_us": 1458111.7670000098,
+            "self_cpu_us": 123098.76899999208,
+            "device_total_us": 932485.9679999566,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::pow",
+            "count": 6272,
+            "cpu_total_us": 187105.99099999218,
+            "self_cpu_us": 120225.36500000872,
+            "device_total_us": 22480.96800000158,
+            "self_device_us": 22477.38400000178
+          },
+          {
+            "name": "aten::_scaled_dot_product_attention_math",
+            "count": 3072,
+            "cpu_total_us": 1886461.6099999915,
+            "self_cpu_us": 110903.45800006652,
+            "device_total_us": 290908.8579998442,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::as_strided",
+            "count": 81923,
+            "cpu_total_us": 97508.7050001302,
+            "self_cpu_us": 97508.7050001302,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::transpose",
+            "count": 37120,
+            "cpu_total_us": 140010.8530000855,
+            "self_cpu_us": 89636.33300009985,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::neg",
+            "count": 6144,
+            "cpu_total_us": 144076.51599996036,
+            "self_cpu_us": 89173.05399998043,
+            "device_total_us": 29561.12799999982,
+            "self_device_us": 29561.12799999982
+          },
+          {
+            "name": "aten::t",
+            "count": 21632,
+            "cpu_total_us": 167572.2010000266,
+            "self_cpu_us": 78118.39299997277,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::empty",
+            "count": 10284,
+            "cpu_total_us": 74314.55000001921,
+            "self_cpu_us": 74314.55000001921,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::rsqrt",
+            "count": 6272,
+            "cpu_total_us": 118618.48700001558,
+            "self_cpu_us": 71097.65600002118,
+            "device_total_us": 21054.648000015728,
+            "self_device_us": 21054.648000015728
+          },
+          {
+            "name": "aten::to",
+            "count": 35408,
+            "cpu_total_us": 1143814.9130000044,
+            "self_cpu_us": 62510.3990000481,
+            "device_total_us": 153687.04399995296,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::view",
+            "count": 59113,
+            "cpu_total_us": 60138.229000033665,
+            "self_cpu_us": 60138.229000033665,
+            "device_total_us": 0.0,
+            "self_device_us": 0.0
+          },
+          {
+            "name": "aten::all",
+            "count": 3073,
+            "cpu_total_us": 80148.54800000056,
+            "self_cpu_us": 54590.580000014445,
+            "device_total_us": 28714.951999983852,
+            "self_device_us": 28714.951999983852
+          }
+        ],
+        "by_self_device": [
+          {
+            "name": "aten::mm",
+            "count": 12416,
+            "cpu_total_us": 557903.0420000139,
+            "self_cpu_us": 413133.5440000358,
+            "device_total_us": 815467.8819999818,
+            "self_device_us": 815467.8819999818
+          },
+          {
+            "name": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+            "count": 9144,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 401628.6679999963,
+            "self_device_us": 401628.6679999963
+          },
+          {
+            "name": "std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+            "count": 128,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 256504.50199999817,
+            "self_device_us": 256504.50199999817
+          },
+          {
+            "name": "aten::copy_",
+            "count": 35020,
+            "cpu_total_us": 841236.379000051,
+            "self_cpu_us": 347523.0100000474,
+            "device_total_us": 206745.72199992352,
+            "self_device_us": 206684.63499992335
+          },
+          {
+            "name": "aten::mul",
+            "count": 34304,
+            "cpu_total_us": 803022.5819999683,
+            "self_cpu_us": 517812.54200000607,
+            "device_total_us": 150521.0179999172,
+            "self_device_us": 150489.851999917
+          },
+          {
+            "name": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+            "count": 3048,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 150046.9799999874,
+            "self_device_us": 150046.9799999874
+          },
+          {
+            "name": "aten::addmm",
+            "count": 9216,
+            "cpu_total_us": 454424.45300003234,
+            "self_cpu_us": 345502.1710000123,
+            "device_total_us": 117018.08599997472,
+            "self_device_us": 117001.89499997415
+          },
+          {
+            "name": "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>, float, float)",
+            "count": 9144,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 114395.51299997415,
+            "self_device_us": 114395.51299997415
+          },
+          {
+            "name": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+            "count": 15744,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 109014.30900000135,
+            "self_device_us": 109014.30900000135
+          },
+          {
+            "name": "aten::cat",
+            "count": 12672,
+            "cpu_total_us": 303438.5320000011,
+            "self_cpu_us": 190727.50999997222,
+            "device_total_us": 68274.82999999385,
+            "self_device_us": 68265.61399999383
+          },
+          {
+            "name": "aten::add",
+            "count": 18816,
+            "cpu_total_us": 422016.84000001935,
+            "self_cpu_us": 262085.8710000675,
+            "device_total_us": 65184.68899997069,
+            "self_device_us": 65184.68899997069
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+            "count": 12337,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 59636.16499994068,
+            "self_device_us": 59636.16499994068
+          },
+          {
+            "name": "aten::mean",
+            "count": 6272,
+            "cpu_total_us": 177965.5300000204,
+            "self_cpu_us": 124529.35600003779,
+            "device_total_us": 58421.143000022144,
+            "self_device_us": 58421.143000022144
+          },
+          {
+            "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)",
+            "count": 6272,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 58421.143000022144,
+            "self_device_us": 58421.143000022144
+          },
+          {
+            "name": "aten::bmm",
+            "count": 6272,
+            "cpu_total_us": 276903.16599998454,
+            "self_cpu_us": 213435.53300003416,
+            "device_total_us": 52833.8499999773,
+            "self_device_us": 52833.8499999773
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+            "count": 6144,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 52198.946999965294,
+            "self_device_us": 52198.946999965294
+          },
+          {
+            "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul>)",
+            "count": 12240,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 45403.07300001464,
+            "self_device_us": 45403.07300001464
+          },
+          {
+            "name": "void at::native::vectorized_elementwise_kernel<4, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+            "count": 12672,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 44409.15399995391,
+            "self_device_us": 44409.15399995391
+          },
+          {
+            "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 4, 64, 64>(at::native::(anonymous namespace)::OpaqueType<2u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 64, 64>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+            "count": 6192,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 38654.5039999906,
+            "self_device_us": 38654.5039999906
+          },
+          {
+            "name": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<c10::Half, c10::Half, c10::Half, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>)",
+            "count": 9295,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 37716.67500001297,
+            "self_device_us": 37716.67500001297
+          },
+          {
+            "name": "aten::neg",
+            "count": 6144,
+            "cpu_total_us": 144076.51599996036,
+            "self_cpu_us": 89173.05399998043,
+            "device_total_us": 29561.12799999982,
+            "self_device_us": 29561.12799999982
+          },
+          {
+            "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#8}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1})",
+            "count": 6144,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 29561.12799999982,
+            "self_device_us": 29561.12799999982
+          },
+          {
+            "name": "aten::all",
+            "count": 3073,
+            "cpu_total_us": 80148.54800000056,
+            "self_cpu_us": 54590.580000014445,
+            "device_total_us": 28714.951999983852,
+            "self_device_us": 28714.951999983852
+          },
+          {
+            "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<bool, at::native::func_wrapper_t<bool, at::native::and_kernel_cuda(at::TensorIterator&)::{lambda()#1}::operator()() const::{lambda()#12}::operator()() const::{lambda(bool, bool)#1}>, unsigned int, bool, 4, 4> >(at::native::ReduceOp<bool, at::native::func_wrapper_t<bool, at::native::and_kernel_cuda(at::TensorIterator&)::{lambda()#1}::operator()() const::{lambda()#12}::operator()() const::{lambda(bool, bool)#1}>, unsigned int, bool, 4, 4>)",
+            "count": 3073,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 28714.951999983852,
+            "self_device_us": 28714.951999983852
+          },
+          {
+            "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 3, 128, 1, 16, 8>(char*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+            "count": 6096,
+            "cpu_total_us": 0.0,
+            "self_cpu_us": 0.0,
+            "device_total_us": 27849.201999995203,
+            "self_device_us": 27849.201999995203
+          }
+        ]
+      },
+      "sync_points": {
+        "total": 262,
+        "per_step": 262.0,
+        "device_syncs": 262,
+        "host_scalar_reads": 129,
+        "data_dependent_ops": 129,
+        "by_name": {
+          "cudaStreamSynchronize": 261,
+          "cudaDeviceSynchronize": 1,
+          "cudaEventSynchronize": 0,
+          "cudaMemcpy": 0,
+          "aten::item": 129,
+          "aten::_local_scalar_dense": 129,
+          "aten::nonzero": 0,
+          "aten::is_nonzero": 129
+        }
+      },
+      "kernel_launches": {
+        "total": 173385,
+        "per_step": 173385.0,
+        "by_name": {
+          "cudaLaunchKernel": 173313,
+          "cudaLaunchKernelExC": 24,
+          "cuLaunchKernel": 48
+        }
+      },
+      "memcpy": {
+        "available": true,
+        "HtoD": {
+          "count": 3,
+          "bytes": 1040,
+          "time_us": 2.112
+        },
+        "DtoH": {
+          "count": 258,
+          "bytes": 2177,
+          "time_us": 434.0069999999992
+        },
+        "DtoD": {
+          "count": 256,
+          "bytes": 4080,
+          "time_us": 682.9020000000008
+        },
+        "other": {},
+        "runtime_calls": {
+          "cudaMemcpyAsync": 517,
+          "cudaMemcpy": 0
+        }
+      },
+      "memory": {
+        "peak_allocated_bytes": {}
+      },
+      "gpu": {
+        "available": true,
+        "kernel_count": 173385,
+        "kernel_time_us": 1710901.4012451172,
+        "busy_time_us": 1712214.9991455078,
+        "wall_time_us": 8290278.963012695,
+        "idle_fraction": 0.7934671430497573
+      },
+      "scenario": {
+        "engine": "hf-baseline",
+        "backend": "hf",
+        "workload": "short_colab",
+        "concurrency": 1,
+        "wait_steps": 0,
+        "warmup_steps": 1,
+        "active_steps": 1
+      },
+      "workload_stats": {
+        "steps": 1,
+        "prefill_seqs": 1,
+        "prefill_tokens": 128,
+        "decode_seqs": 0,
+        "mean_decode_batch": 0.0,
+        "tokens_emitted": 128,
+        "preempted": 0
+      },
+      "cuda_max_allocated_bytes": 2009525760,
+      "cuda_max_reserved_bytes": 2109734912,
+      "files": [
+        "trace.json",
+        "key_averages_self_cpu.txt",
+        "key_averages_self_cuda.txt"
+      ]
+    }
+  }
+}
