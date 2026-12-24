@@ -35,7 +35,7 @@ every performance number ([ADR 0001](../adr/0001-mps-not-a-benchmark-target.md))
 | M6 FastAPI / Prometheus | yes | n/a |
 | M7 profiler | yes | decode_heavy + hf_contrast on T4; prefill_heavy OOM'd, YAML lightened |
 | M8 paged / compile / PTQ / batched prefill / CUDA graphs | yes | pending Colab `m8_optim_colab` (1 repeat, 5 columns) |
-| M9 vLLM | yes (optional extra) | Colab `RUN_M9` on; numbers after T4 run |
+| M9 vLLM | yes — same model/len/batch vs torch engine | Colab `RUN_M9` on; 1 req/s + inf |
 | M10 Triton / TRT-LLM | Triton yes; `LLM` API + in-notebook build | Colab `RUN_M10` on; skip only if wheel/build fails |
 | M11 custom CUDA | graphs in PyTorch; `.cu` dropped | T4 graph delta from M8 |
 | M12 this report + one-command repro | yes | headlines wait on Colab |

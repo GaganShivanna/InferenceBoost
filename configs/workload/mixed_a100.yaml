@@ -1,0 +1,23 @@
+# Mixed-length traffic sized for a fast GPU.
+#
+# `short_colab` (32 requests) drains in about five seconds on a T4, so on an A100
+# it would mostly measure ramp-up and the tail. This has 16x the requests, and
+# mixed lengths so sequences finish and join at different times, which is the
+# case continuous batching exists for.
+name: mixed_a100
+num_requests: 512
+warmup_requests: 8
+input_len:
+  kind: lognormal
+  value: 256
+  sigma: 0.8
+  high: 1024
+output_len:
+  kind: lognormal
+  value: 128
+  sigma: 0.7
+  high: 512
+ignore_eos: true
+temperature: 0.0
+seed: 0
+description: 512 requests, lognormal lengths (mean 256 in / 128 out).

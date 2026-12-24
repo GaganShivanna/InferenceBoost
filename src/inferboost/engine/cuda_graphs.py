@@ -9,10 +9,11 @@ Prefill is not graphed. Prompt lengths vary, and capturing them would freeze
 the wrong shape. Paged KV is not graphed either: its gather is a Python loop
 over block tables, which CUDA graphs cannot replay.
 
-Capture mutates the live cache at the current write positions with the same
-token the eager path would have written, then returns those logits; later
-steps copy new slot / position / token ids into the captured addresses and
-``replay()``. Failure to capture (unsupported op, allocator growth) disables
+Capture only *records* kernels, it does not run them, so the step that captures
+also replays once before its logits are read. Later steps copy new slot /
+position / token ids into the captured addresses and ``replay()``. All graphs
+share one memory pool, which is safe because logits are cloned out before any
+other graph can run. Failure to capture (unsupported op, allocator growth) disables
 graphs for the rest of the process and falls back to eager decode.
 """
 
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -59,6 +60,7 @@ class DecodeGraphPool:
     def __init__(self, runner: ModelRunner) -> None:
         self._runner = runner
         self._graphs: dict[tuple[int, int], CapturedDecode] = {}
+        self._memory_pool: Any | None = None
         self.disabled = False
 
     def decode(
@@ -82,6 +84,9 @@ class DecodeGraphPool:
             captured = self._capture(key, slots, positions, input_ids, mask, bucket)
             if captured is None:
                 return self._runner.run_decode_forward(slots, positions, input_ids, mask, bucket)
+            # Nothing executed during capture: the output buffer is still
+            # uninitialised until the first replay.
+            captured.graph.replay()
             return captured.logits[:batch].clone()
 
         captured.slots.copy_(slots)
@@ -112,7 +117,9 @@ class DecodeGraphPool:
         torch.cuda.synchronize()
         graph = torch.cuda.CUDAGraph()
         try:
-            with torch.cuda.graph(graph):
+            if self._memory_pool is None:
+                self._memory_pool = torch.cuda.graph_pool_handle()
+            with torch.cuda.graph(graph, pool=self._memory_pool):
                 logits = self._runner.run_decode_forward(
                     static_slots, static_pos, static_ids, static_mask, kv_len
                 )

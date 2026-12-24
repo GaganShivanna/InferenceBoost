@@ -121,6 +121,7 @@ class ProfileSpec(StrictModel):
     record_shapes: bool = True
     profile_memory: bool = True
     with_stack: bool = False
+    export_chrome_trace: bool = True
     top_n: int = Field(default=25, gt=0)
     scenarios: list[ProfileScenario] = Field(min_length=1)
 
@@ -255,7 +256,7 @@ def _make_profiler(
             active=schedule.active_steps,
             repeat=1,
         ),
-        on_trace_ready=on_ready,
+        on_trace_ready=on_ready if spec.export_chrome_trace else None,
         record_shapes=spec.record_shapes,
         profile_memory=spec.profile_memory,
         with_stack=spec.with_stack,
@@ -351,6 +352,8 @@ def profile_scenario(
     phases = PhaseRecorder(nvtx=mode == "nvtx")
     stats = StepStats()
     backend: Any = None
+    engine: Any = None
+    body: StepBody | None = None
     if config.backend == "torch":
         from inferboost.models.loader import load_model
 
@@ -387,6 +390,12 @@ def profile_scenario(
     finally:
         if backend is not None:
             asyncio.run(backend.stop())
+            backend = None
+        body = None
+        engine = None
+        gc.collect()
+        if caps.kind == "cuda":
+            torch.cuda.empty_cache()
 
     extra: dict[str, Any] = {
         "scenario": {
@@ -405,9 +414,14 @@ def profile_scenario(
     if profiler is None:
         return {"mode": mode, **extra}
 
-    extra["files"] = ["trace.json", *_write_tables(profiler, out_dir, caps, spec)]
+    files = _write_tables(profiler, out_dir, caps, spec)
+    if spec.export_chrome_trace and (out_dir / "trace.json").exists():
+        files = ["trace.json", *files]
+    extra["files"] = files
     ops = op_stats_from_key_averages(profiler.key_averages())
-    events = json.loads(trace_path.read_text(encoding="utf-8")).get("traceEvents", [])
+    events: list[Any] = []
+    if spec.export_chrome_trace and trace_path.is_file():
+        events = json.loads(trace_path.read_text(encoding="utf-8")).get("traceEvents", []) or []
     return summarize(
         ops,
         events,
@@ -460,12 +474,25 @@ def run_profile(
 
                 cached = None
                 gc.collect()
+                if caps.kind == "cuda":
+                    torch.cuda.empty_cache()
                 cached = (key, load_model(config, detect(config.device)))
             model = cached[1]
+        else:
+            # HF contrast loads its own copy; drop the torch weights first so
+            # a 16 GB T4 is not holding two Qwen checkpoints plus the profiler.
+            cached = None
+            gc.collect()
+            if caps.kind == "cuda":
+                torch.cuda.empty_cache()
         logger.info("profiling scenario %s (%s, %s)", scenario.name, scenario.engine.name, mode)
         summaries[scenario.name] = profile_scenario(
             spec, scenario, config, profiles / scenario.name, mode=mode, model=model
         )
+        # Drop weights between scenarios so HF contrast does not sit next to
+        # the torch copy on a 16 GB T4.
+        cached = None
+        model = None
         gc.collect()
         if caps.kind == "cuda":
             torch.cuda.empty_cache()

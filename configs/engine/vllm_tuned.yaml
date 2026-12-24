@@ -1,0 +1,7 @@
+# vLLM as it would really be deployed: its own batch limits and prefix caching.
+# Layer on top of vllm.yaml. Pair it with the matched column, never alone, so a
+# reader can tell "better serving stack" from "bigger batch".
+backend: vllm
+
+vllm:
+  tuned: true

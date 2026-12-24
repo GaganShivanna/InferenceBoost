@@ -108,6 +108,18 @@ class OptimConfig(StrictModel):
     cuda_graphs: bool = False
 
 
+class VLLMConfig(StrictModel):
+    """Settings that apply only to the vLLM comparison backend."""
+
+    tuned: bool = Field(
+        default=False,
+        description=(
+            "False matches our engine's limits so the column isolates the serving stack; "
+            "True keeps vLLM's own batching and caching defaults"
+        ),
+    )
+
+
 class SamplingConfig(StrictModel):
     """Server-side defaults; individual requests may override each field."""
 
@@ -151,6 +163,7 @@ class AppConfig(BaseSettings):
     cache: CacheConfig = Field(default_factory=CacheConfig)
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)
     optim: OptimConfig = Field(default_factory=OptimConfig)
+    vllm: VLLMConfig = Field(default_factory=VLLMConfig)
     sampling: SamplingConfig = Field(default_factory=SamplingConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
     observability: ObservabilityConfig = Field(default_factory=ObservabilityConfig)

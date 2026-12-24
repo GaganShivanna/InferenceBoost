@@ -19,6 +19,13 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
 3. **Optional: `HF_TOKEN`.** The model is public, so this only avoids
    anonymous Hugging Face rate limits. Add it the same way if you have one.
 
+## vLLM comparison (A100)
+
+[`inferboost_vs_vllm.ipynb`](inferboost_vs_vllm.ipynb) is separate from the
+notebook below, because vLLM needs a different torch from the one Colab ships.
+Rehearse it on a free T4, then run it on an A100 for the numbers to quote. The
+steps below are for `inferboost_colab.ipynb`, on a T4.
+
 ## Each run
 
 1. Open
@@ -33,7 +40,7 @@ repo is private, so Colab clones it with a token stored as a Colab secret.
    **1.5-2 hours** on a T4 with default flags: setup, tests and the quality
    reference ~10 min, M1 ~25-35 min, M5 ~45-55 min, M7 ~5 min, M8 ~15-20 min,
    M10 TensorRT-LLM install+build ~10-30 min (skip only if the wheel/compile
-   fails). `RUN_M9` and `RUN_M10` are on by default. Set
+   fails). `RUN_M10` is on by default; `RUN_M9` is off (see above). Set
    `RUN_M5` / `RUN_M7` / `RUN_M8` / `RUN_M9` / `RUN_M10` to False to skip those stages;
    `RUN_NSYS = True` adds an optional Nsight Systems capture.
 4. The last cell prints the branch it pushed, `colab-results/<run_id>`. Merge

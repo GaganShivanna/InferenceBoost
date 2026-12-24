@@ -221,10 +221,16 @@ def snapshot_cuda_memory() -> dict[str, int] | None:
     slack; ``max_allocated`` is the high-water mark since the last reset.
     Benchmark cells record this next to throughput so a KV/quant change is
     judged on memory, not only tokens/s.
+
+    Those three only see *this* process. ``device_used_bytes`` is the driver's
+    view of the whole GPU, so it also covers vLLM, whose engine lives in a child
+    process. It is the only field comparable across serving stacks.
     """
     if not torch.cuda.is_available():
         return None
+    free, total = torch.cuda.mem_get_info()
     return {
+        "device_used_bytes": int(total - free),
         "allocated_bytes": int(torch.cuda.memory_allocated()),
         "reserved_bytes": int(torch.cuda.memory_reserved()),
         "max_allocated_bytes": int(torch.cuda.max_memory_allocated()),

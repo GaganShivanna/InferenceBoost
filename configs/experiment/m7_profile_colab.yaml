@@ -1,0 +1,45 @@
+# M7 on a free Colab T4. The full m7_profile.yaml OOMs (exit 137) because
+# torch.profiler + prefill_heavy (long prompts) + a second HF copy of the
+# model overflows 16 GB. This spec keeps the serving-shaped decode window
+# and one HF generate() contrast, with a short trace and no Chrome export.
+name: m7_profile_colab
+description: >
+  T4-safe profile: decode_heavy (8 in flight, 16 recorded steps) plus one
+  HF generate() contrast. No prefill_heavy, no chrome trace, no shape/memory
+  tables. Phase ranges and key_averages still land in profile_summary.json.
+
+seed: 0
+
+schedule:
+  wait_steps: 2
+  warmup_steps: 2
+  active_steps: 16
+
+record_shapes: false
+profile_memory: false
+with_stack: false
+# Chrome traces on a T4 of even 16 decode steps balloon RSS and get the
+# process SIGKILL'd (exit 137). Phase tables then come from key_averages only.
+export_chrome_trace: false
+top_n: 25
+
+scenarios:
+  - name: decode_heavy
+    description: 128 in / 128 out, 8 in flight (T4-safe)
+    engine:
+      name: torch-engine
+      configs: [base, torch]
+    workload: short_colab
+    concurrency: 8
+
+  - name: hf_contrast
+    description: stock HF generate(), serial; one profiler step = one request
+    engine:
+      name: hf-baseline
+      configs: [base, hf_baseline]
+    workload: short_colab
+    concurrency: 1
+    schedule:
+      wait_steps: 0
+      warmup_steps: 1
+      active_steps: 1

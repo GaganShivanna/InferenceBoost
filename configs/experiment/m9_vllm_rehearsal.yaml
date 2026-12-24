@@ -1,0 +1,31 @@
+# Dress rehearsal for m9_vllm_a100 on a free T4: the same four engines, one
+# repeat of the small workload. Proves everything installs, starts and saves
+# before paid GPU time. Its numbers are not for quoting.
+name: m9_vllm_rehearsal
+description: >
+  Rehearsal only, not a result. One repeat of the A100 engine matrix on the
+  32-request workload.
+
+mode: open_loop
+repeats: 1
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch]
+  - name: torch-cuda-graphs
+    configs: [base, torch, cuda_graphs]
+  - name: vllm-matched
+    configs: [base, vllm]
+  - name: vllm-tuned
+    configs: [base, vllm, vllm_tuned]
+
+workloads: [short_colab]
+
+request_rates: [1, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

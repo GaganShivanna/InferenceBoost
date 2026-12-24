@@ -143,9 +143,7 @@ class SlotCacheView(Cache):
 class ModelRunner:
     """Executes prefill and batched decode against the engine's KV cache."""
 
-    def __init__(
-        self, model: LoadedModel, kv_cache: KVStore, *, cuda_graphs: bool = False
-    ) -> None:
+    def __init__(self, model: LoadedModel, kv_cache: KVStore, *, cuda_graphs: bool = False) -> None:
         self.model = model
         self.kv_cache = kv_cache
         self.device = model.device
@@ -159,9 +157,7 @@ class ModelRunner:
         self._additive_mask = self.uses_additive_mask
         # Paged gather is a Python loop over block tables; graphs cannot replay it.
         paged = hasattr(kv_cache, "block_size")
-        self.cuda_graphs = bool(
-            cuda_graphs and self.device.type == "cuda" and not paged
-        )
+        self.cuda_graphs = bool(cuda_graphs and self.device.type == "cuda" and not paged)
         self._graph_pool: DecodeGraphPool | None = (
             DecodeGraphPool(self) if self.cuda_graphs else None
         )

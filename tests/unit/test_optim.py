@@ -51,10 +51,14 @@ class TestQuantize:
         assert after.shape == before.shape
         assert torch.isfinite(after).all()
 
-    def test_int8_scales_the_gemm_output_not_a_full_weight(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_int8_scales_the_gemm_output_not_a_full_weight(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: dict[str, torch.Tensor] = {}
 
-        def fake_linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None) -> torch.Tensor:
+        def fake_linear(
+            x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None
+        ) -> torch.Tensor:
             seen["weight"] = weight
             seen["bias"] = bias
             return x @ weight.T

@@ -181,6 +181,19 @@ class TestSpecs:
         with pytest.raises(ValueError, match="unknown scenario"):
             ProfileSpec.load("m7_profile").select(["nope"])
 
+    def test_m7_profile_colab_is_t4_safe(self) -> None:
+        spec = ProfileSpec.load("m7_profile_colab")
+        names = [s.name for s in spec.scenarios]
+        assert names == ["decode_heavy", "hf_contrast"]
+        assert spec.export_chrome_trace is False
+        assert spec.record_shapes is False
+        assert spec.profile_memory is False
+        decode = spec.scenarios[0]
+        assert decode.concurrency == 8
+        assert spec.schedule.active_steps == 16
+        for scenario in spec.scenarios:
+            scenario.engine.build()
+
     def test_m5_colab_mirrors_the_m1_colab_workload(self) -> None:
         from bench.runner import ExperimentSpec
 

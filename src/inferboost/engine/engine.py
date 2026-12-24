@@ -180,16 +180,17 @@ class LLMEngine:
     def _append_token(
         self, seq: SequenceState, token_id: int, timestamp: float, output: StepOutput
     ) -> TokenEvent:
-        previous_ids = seq.output_token_ids
         previous_text = seq.text
+        # Incremental decode with a short lookback so multi-byte tokens stay
+        # intact without re-decoding the whole output on every step. This must
+        # run before the append: decode_delta wants the ids *without* the new
+        # token, and output_token_ids is one live list, not a snapshot.
+        delta = self.model.decode_delta(seq.output_token_ids, token_id, previous_text)
         seq.output_token_ids.append(token_id)
         seq.token_times.append(timestamp)
         if seq.first_token_time is None:
             seq.first_token_time = timestamp
 
-        # Incremental decode with a short lookback so multi-byte tokens stay
-        # intact without re-decoding the whole output on every step.
-        delta = self.model.decode_delta(previous_ids, token_id, previous_text)
         seq.text = previous_text + delta
 
         sampling = seq.request.sampling

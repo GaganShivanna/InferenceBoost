@@ -1,2 +1,4 @@
-# vLLM comparison backend (M9). Requires the vllm extra and a CUDA device.
+# vLLM comparison backend (M9). Same model / max_model_len / memory_fraction /
+# max_num_seqs as base.yaml so the column isolates the serving stack, not the
+# checkpoint. Requires `inferboost[vllm]` and CUDA.
 backend: vllm

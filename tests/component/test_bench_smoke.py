@@ -33,6 +33,9 @@ class TestExperimentSpec:
             "m8_compile",
             "m8_quant",
             "m9_vllm_colab",
+            "m9_vllm_a100",
+            "m9_vllm_rehearsal",
+            "m5_batching_a100",
             "m10_trt",
         ):
             assert ExperimentSpec.load(name).name == name
@@ -129,3 +132,40 @@ class TestReport:
         text = write_report(smoke_run).read_text(encoding="utf-8")
         assert "## Configuration matrix" in text
         assert "## Provenance" in text
+
+
+class TestIsolation:
+    async def test_each_engine_runs_in_its_own_process(self, tmp_path: Path) -> None:
+        spec = ExperimentSpec.load("smoke")
+        root = await run_experiment(spec, tmp_path, isolate=True)
+        summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+        assert len(summary["cells"]) == spec.total_cells()
+        assert all(c["summary"]["num_failed"] == 0 for c in summary["cells"])
+        assert RunManifest.load(root).extra["process_per_engine"] is True
+        assert (root / "requests.jsonl").read_text(encoding="utf-8").strip()
+
+    async def test_a_failed_engine_keeps_the_finished_ones(self, tmp_path: Path) -> None:
+        spec = ExperimentSpec(
+            name="partial",
+            engines=[
+                {"name": "ok", "configs": ["tiny"]},
+                {"name": "broken", "configs": ["tiny"], "overrides": {"backend": "vllm"}},
+            ],
+            workloads=["smoke"],
+            repeats=1,
+        )
+        with pytest.raises(RuntimeError, match="completed cells are saved"):
+            await run_experiment(spec, tmp_path)
+        saved = json.loads(next(tmp_path.glob("*/summary.json")).read_text(encoding="utf-8"))
+        assert {c["labels"]["engine"] for c in saved["cells"]} == {"ok"}
+        assert saved["skipped_engines"][0]["reason"].startswith("FAILED")
+
+
+async def test_chart_names_the_hardware_that_was_measured(smoke_run: Path, tmp_path: Path) -> None:
+    from bench.plot_compare import chart_title, plot_torch_vs_vllm
+
+    title = chart_title(smoke_run / "summary.json")
+    assert RunManifest.load(smoke_run).hardware.device_name in title
+    assert "T4" not in title
+    out = plot_torch_vs_vllm(smoke_run / "summary.json", tmp_path / "c.png", show=False)
+    assert out is not None and out.stat().st_size > 0

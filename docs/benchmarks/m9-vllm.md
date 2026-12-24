@@ -1,31 +1,45 @@
-# M9: vLLM on the same workload
+# M9: vLLM vs the PyTorch engine
 
-Status: **backend implemented; Colab `RUN_M9` is on. Numbers wait on a T4 run.**
+Status: **ready to measure, no vLLM numbers yet.** Headline run:
+[`m9_vllm_a100`](../../configs/experiment/m9_vllm_a100.yaml) on an A100.
 
-vLLM is the production engine this project is willing to lose to. The
-comparison is only valid on the same GPU, the same `short_colab` prompts, the
-same greedy / `ignore_eos` decoding, and the same open-loop saturating load
-as M5's `inf` cell (the 756 tok/s PyTorch figure).
+vLLM is the production server this project is willing to lose to. The
+PyTorch column is the same engine that posted **756 tok/s at `inf`** in M5.
+All columns use Qwen2.5-0.5B-Instruct, the same requests, greedy decoding with
+`ignore_eos`, and the same open-loop harness. Each engine gets its own process.
 
-## What shipped
+| Column | What the gap to it means |
+| --- | --- |
+| `torch-engine` | the baseline: our engine, eager |
+| `torch-cuda-graphs` | what removing kernel-launch overhead buys |
+| `vllm-matched` | the serving stack alone, at our limits |
+| `vllm-tuned` | what a user would really see: vLLM's own batch limits and prefix cache |
 
-[`inferboost.backends.vllm_backend.VLLMBackend`](../../src/inferboost/backends/vllm_backend.py)
-behind the common streaming protocol. It starts vLLM's `AsyncLLMEngine`,
-passes through `ignore_eos` / max tokens, and uses `enforce_eager` on
-pre-Ampere GPUs (T4) so CUDA-graph capture does not OOM a 16 GB card.
+## What is matched
 
-```bash
-uv pip install -e ".[vllm]"   # CUDA machine only
-python -m bench.runner --experiment m9_vllm_colab
-```
+| Knob | Torch engine | vLLM |
+| --- | --- | --- |
+| Checkpoint | `model.name` | same |
+| Context | `max_model_len` 2048 | same |
+| In-flight batch | `max_num_seqs` 32 | same |
+| GPU memory fraction | 0.85 | `gpu_memory_utilization` 0.85 |
+| Decoding | greedy, `ignore_eos` | `temperature=0`, `ignore_eos`. No `min_tokens`: it adds a logit mask every step |
+| T4 | fp16 via `dtype: auto` | fp16; `enforce_eager` on sm_75 |
 
-[`configs/experiment/m9_vllm_colab.yaml`](../../configs/experiment/m9_vllm_colab.yaml)
-marks the vLLM column `optional: true`. Without the extra, or on CPU, the
-harness records a skip rather than failing the matrix. One repeat, `inf` only.
+The matched column turns prefix caching off. Chunked prefill stays at vLLM's
+default in both: vLLM warns that disabling it can crash or corrupt output.
 
-The notebook cell is gated by `RUN_M9` (**on** by default).
+GPU memory is the driver's figure for the whole device, because vLLM's engine
+is a separate process that torch's counters cannot see. vLLM reserves its
+memory fraction up front, so its figure is a reservation, not a need.
 
-## Results (Colab T4)
+## How to run
 
-_Pending: filled in by the Colab notebook, or recorded as a skip if the vLLM
-wheel does not install on that Python/CUDA._
+Open [`inferboost_vs_vllm.ipynb`](../../deploy/colab/inferboost_vs_vllm.ipynb) on
+an A100 and Run all. On a T4 the same notebook does a small rehearsal instead.
+vLLM pins its own torch, so the notebook installs both engines in one separate
+environment.
+
+## Results
+
+_Pending: filled in by the notebook. Quote torch vs vLLM from that table only._

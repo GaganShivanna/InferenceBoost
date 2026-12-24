@@ -1,8 +1,13 @@
-"""vLLM: the production engine we compare against on an identical workload (M9).
+"""vLLM comparison backend (M9).
 
-Installed as an extra (``inferboost[vllm]``). Construction is cheap; the
-``vllm`` import and engine build happen in :meth:`start`, so a laptop without
-the extra can still resolve the backend name and get a clean
+This is not a wrap of our engine. It starts a real vLLM ``AsyncLLMEngine`` on
+the same model, max length, batch limits and greedy / ``ignore_eos`` decoding
+as the PyTorch server, then streams tokens through the common
+:class:`~inferboost.backends.base.InferenceBackend` protocol so
+``m9_vllm_colab`` measures both with one load generator.
+
+The ``vllm`` import happens in :meth:`start`. A laptop without the extra still
+resolves the backend name and gets
 :class:`~inferboost.backends.base.BackendUnavailableError` instead of an import
 error at config load.
 """
@@ -12,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from inferboost.backends.base import (
     BackendUnavailableError,
@@ -22,7 +27,7 @@ from inferboost.backends.base import (
 )
 from inferboost.backends.hf_baseline import _LoopLocks
 from inferboost.config import AppConfig
-from inferboost.device import detect, dtype_name, resolve_dtype
+from inferboost.device import DeviceCapabilities, detect, dtype_name, resolve_dtype
 from inferboost.types import FinishReason, GenerationRequest, SamplingParams, TokenEvent, now
 
 if TYPE_CHECKING:
@@ -31,9 +36,48 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _vllm_sampling(params: SamplingParams) -> Any:
-    from vllm.sampling_params import SamplingParams as VLLMSamplingParams
+def engine_kwargs(config: AppConfig, caps: DeviceCapabilities) -> dict[str, Any]:
+    """vLLM constructor fields matched to our engine config.
 
+    Same checkpoint, context length, GPU memory fraction and in-flight batch
+    as the torch column. Pre-Ampere GPUs (T4, sm_75) force eager mode so
+    vLLM's CUDA-graph capture does not OOM a 16 GB card and abort the compare.
+
+    ``vllm.tuned`` drops the batching and caching limits and lets vLLM choose,
+    which is how it would really be deployed. Chunked prefill is left at vLLM's
+    default in both modes: vLLM warns that disabling it on generative models can
+    crash or corrupt output.
+    """
+    dtype = dtype_name(resolve_dtype(config.model.dtype, caps))
+    kwargs: dict[str, Any] = {
+        "model": config.model.name,
+        "tokenizer": config.model.tokenizer or config.model.name,
+        "revision": config.model.revision,
+        "dtype": dtype,
+        "max_model_len": config.model.max_model_len,
+        "gpu_memory_utilization": config.cache.memory_fraction,
+        "trust_remote_code": config.model.trust_remote_code,
+        "disable_log_stats": True,
+        "disable_log_requests": True,
+    }
+    if not config.vllm.tuned:
+        kwargs["max_num_seqs"] = config.scheduler.max_num_seqs
+        kwargs["max_num_batched_tokens"] = config.scheduler.max_num_batched_tokens
+        kwargs["enable_prefix_caching"] = False
+    cap = caps.compute_capability
+    if cap is not None and cap < (8, 0):
+        kwargs["enforce_eager"] = True
+    return kwargs
+
+
+def sampling_kwargs(params: SamplingParams) -> dict[str, Any]:
+    """Map our sampling onto vLLM's.
+
+    ``ignore_eos`` alone pins the output length to ``max_tokens``. Do not add
+    ``min_tokens``: it makes vLLM mask stop tokens out of the logits on every
+    step, which is extra work our engine does not do and changes which token
+    greedy decoding picks.
+    """
     kwargs: dict[str, Any] = {
         "max_tokens": params.max_tokens,
         "temperature": params.temperature,
@@ -41,17 +85,47 @@ def _vllm_sampling(params: SamplingParams) -> Any:
         "ignore_eos": params.ignore_eos,
         "stop": list(params.stop) or None,
         "seed": params.seed,
+        "n": 1,
+        "detokenize": True,
     }
+    if params.is_greedy:
+        kwargs["temperature"] = 0.0
+        kwargs["top_p"] = 1.0
     if params.top_k > 0:
         kwargs["top_k"] = params.top_k
     if params.repetition_penalty != 1.0:
         kwargs["repetition_penalty"] = params.repetition_penalty
-    return VLLMSamplingParams(**filter_callable_kwargs(VLLMSamplingParams, kwargs))
+    return {key: value for key, value in kwargs.items() if value is not None}
+
+
+def _vllm_sampling(params: SamplingParams) -> Any:
+    from vllm.sampling_params import SamplingParams as VLLMSamplingParams
+
+    return VLLMSamplingParams(**filter_callable_kwargs(VLLMSamplingParams, sampling_kwargs(params)))
+
+
+def _build_async_engine(args: Any) -> Any:
+    """Construct whichever async engine this vLLM wheel still ships."""
+    try:
+        from vllm import AsyncLLMEngine
+    except ImportError:
+        from vllm.engine.async_llm_engine import AsyncLLMEngine  # type: ignore[no-redef]
+
+    if hasattr(AsyncLLMEngine, "from_engine_args"):
+        return AsyncLLMEngine.from_engine_args(args)
+    try:
+        from vllm.v1.engine.async_llm import AsyncLLM
+
+        return AsyncLLM.from_engine_args(args)
+    except Exception as exc:
+        raise BackendUnavailableError(
+            f"vLLM is installed but no async engine constructor worked: {exc}"
+        ) from exc
 
 
 @register_backend("vllm")
 class VLLMBackend(InferenceBackend):
-    """Async vLLM engine behind the common streaming protocol."""
+    """vLLM behind the same streaming protocol as the PyTorch engine."""
 
     name = "vllm"
 
@@ -86,37 +160,47 @@ class VLLMBackend(InferenceBackend):
                     f"vLLM needs CUDA; this machine resolved to {self.caps.kind}"
                 )
             try:
-                from vllm import AsyncEngineArgs, AsyncLLMEngine
-            except ImportError as exc:
-                raise BackendUnavailableError(
-                    "vLLM is not installed; pip install 'inferboost[vllm]'"
-                ) from exc
+                from vllm import AsyncEngineArgs
+            except ImportError:
+                try:
+                    from vllm.engine.arg_utils import AsyncEngineArgs
+                except ImportError as inner:
+                    raise BackendUnavailableError(
+                        "vLLM is not installed; pip install 'inferboost[vllm]'"
+                    ) from inner
 
-            dtype = dtype_name(resolve_dtype(self.config.model.dtype, self.caps))
-            kwargs: dict[str, Any] = {
-                "model": self.config.model.name,
-                "tokenizer": self.config.model.tokenizer or self.config.model.name,
-                "revision": self.config.model.revision,
-                "dtype": dtype,
-                "max_model_len": self.config.model.max_model_len,
-                "gpu_memory_utilization": self.config.cache.memory_fraction,
-                "trust_remote_code": self.config.model.trust_remote_code,
-                "disable_log_stats": True,
-                "max_num_seqs": self.config.scheduler.max_num_seqs,
-                "max_num_batched_tokens": self.config.scheduler.max_num_batched_tokens,
-            }
-            # vLLM CUDA graphs on Turing (T4, sm_75) often OOM a 16 GB card
-            # during capture; eager is the comparison that actually finishes.
-            cap = self.caps.compute_capability
-            if cap is not None and cap < (8, 0):
-                kwargs["enforce_eager"] = True
+            kwargs = engine_kwargs(self.config, self.caps)
             args = AsyncEngineArgs(**filter_callable_kwargs(AsyncEngineArgs, kwargs))
-            engine = await asyncio.to_thread(AsyncLLMEngine.from_engine_args, args)
+            try:
+                engine = await asyncio.to_thread(_build_async_engine, args)
+            except BackendUnavailableError:
+                raise
+            except Exception as exc:
+                raise BackendUnavailableError(f"vLLM failed to start: {exc}") from exc
             self._engine = engine
-            self._tokenizer = await asyncio.to_thread(self._load_tokenizer)
-            logger.info("vLLM engine ready on %s dtype=%s", self.caps.describe(), dtype)
+            self._tokenizer = self._resolve_tokenizer(engine)
+            await self._warmup()
+            logger.info(
+                "vLLM ready on %s dtype=%s max_len=%d",
+                self.caps.describe(),
+                kwargs.get("dtype"),
+                self.config.model.max_model_len,
+            )
 
-    def _load_tokenizer(self) -> PreTrainedTokenizerBase:
+    def _resolve_tokenizer(self, engine: Any) -> PreTrainedTokenizerBase:
+        getter = getattr(engine, "get_tokenizer", None)
+        if callable(getter):
+            tok = getter()
+            if _looks_like_tokenizer(tok):
+                return cast("PreTrainedTokenizerBase", tok)
+        inner = getattr(engine, "engine", None)
+        for obj in (inner, getattr(inner, "tokenizer", None), engine):
+            tok = getattr(obj, "tokenizer", None) if obj is not None else None
+            if _looks_like_tokenizer(tok):
+                return cast("PreTrainedTokenizerBase", tok)
+        return self._load_hf_tokenizer()
+
+    def _load_hf_tokenizer(self) -> PreTrainedTokenizerBase:
         from transformers import AutoTokenizer
 
         tok = AutoTokenizer.from_pretrained(
@@ -127,6 +211,17 @@ class VLLMBackend(InferenceBackend):
         if tok.pad_token_id is None:
             tok.pad_token = tok.eos_token
         return tok
+
+    async def _warmup(self) -> None:
+        """Pay vLLM compile / CUDA context before the first measured request."""
+        engine = self._require()
+        sampling = _vllm_sampling(SamplingParams(max_tokens=2, ignore_eos=True))
+        prompt = self._prompt(
+            GenerationRequest(prompt="warmup", sampling=SamplingParams(max_tokens=2))
+        )
+        stream = engine.generate(prompt, sampling, "inferboost-vllm-warmup")
+        async for _ in stream:
+            pass
 
     async def stop(self) -> None:
         async with self._locks.get("start"):
@@ -150,9 +245,12 @@ class VLLMBackend(InferenceBackend):
         text_so_far = ""
         async for output in stream:
             completion = output.outputs[0]
-            ids = list(completion.token_ids)
+            ids = [int(t) for t in list(completion.token_ids)]
             timestamp = now()
-            decoded = self.tokenizer.decode(ids, skip_special_tokens=True)
+            decoded = getattr(completion, "text", None)
+            if not decoded:
+                raw = self.tokenizer.decode(ids, skip_special_tokens=True)
+                decoded = raw if isinstance(raw, str) else "".join(raw)
             full_text = decoded if isinstance(decoded, str) else "".join(decoded)
             for offset, token_id in enumerate(ids[emitted:]):
                 index = emitted + offset
@@ -167,7 +265,7 @@ class VLLMBackend(InferenceBackend):
                 yield TokenEvent(
                     request_id=request.request_id,
                     index=index,
-                    token_id=int(token_id),
+                    token_id=token_id,
                     text=piece,
                     timestamp=timestamp,
                     finish_reason=finish,
@@ -183,3 +281,7 @@ class VLLMBackend(InferenceBackend):
             except ImportError:
                 return {"prompt_token_ids": list(request.prompt_token_ids)}
         return request.prompt
+
+
+def _looks_like_tokenizer(tok: Any) -> bool:
+    return tok is not None and callable(getattr(tok, "decode", None))

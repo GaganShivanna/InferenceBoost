@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from inferboost.engine.cuda_graphs import kv_bucket
 from inferboost.engine.engine import LLMEngine
 from inferboost.engine.kv_cache import ContiguousKVCache
@@ -39,9 +41,7 @@ def test_graphs_are_skipped_for_paged_cache(tiny_config: Any, tiny_model: Any) -
     assert runner.cuda_graphs is False
 
 
-def test_cuda_graphs_flag_does_not_change_greedy_tokens(
-    tiny_config: Any, tiny_model: Any
-) -> None:
+def test_cuda_graphs_flag_does_not_change_greedy_tokens(tiny_config: Any, tiny_model: Any) -> None:
     cfg = tiny_config.model_copy(
         update={"optim": tiny_config.optim.model_copy(update={"cuda_graphs": True})}
     )
@@ -62,3 +62,34 @@ def test_cuda_graphs_flag_does_not_change_greedy_tokens(
         assert [e.token_id for e in left[req.request_id]] == [
             e.token_id for e in right[req.request_id]
         ]
+
+
+@pytest.mark.gpu
+def test_graphed_decode_matches_eager_on_cuda(tiny_config: Any) -> None:
+    # The CPU test above never captures. Staggered lengths make the batch
+    # shrink, so several graphs are captured and then share one memory pool.
+    from inferboost.device import detect
+    from inferboost.models.loader import load_model
+
+    config = tiny_config.model_copy(update={"device": "cuda"})
+    model = load_model(config, detect("cuda"))
+    graphed_config = config.model_copy(
+        update={"optim": config.optim.model_copy(update={"cuda_graphs": True})}
+    )
+
+    def tokens(engine: LLMEngine) -> list[list[int]]:
+        requests = [
+            GenerationRequest(
+                prompt="Hello world " * (i + 1),
+                sampling=SamplingParams(max_tokens=6 + 4 * i, ignore_eos=True),
+            )
+            for i in range(4)
+        ]
+        streams = engine.generate_sync(requests)
+        return [[e.token_id for e in streams[r.request_id]] for r in requests]
+
+    graphed = LLMEngine(graphed_config, model)
+    result = tokens(graphed)
+    pool = graphed.runner._graph_pool
+    assert pool is not None and pool._graphs and not pool.disabled
+    assert result == tokens(LLMEngine(config, model))

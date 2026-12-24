@@ -16,12 +16,16 @@ import torch
 
 from eval.datasets import EvalPrompt, load_corpus, load_prompts
 from eval.quality import (
+    AgreementReport,
+    QualityReport,
     ReferenceSet,
     build_reference,
     compute_perplexity,
     evaluate,
     evaluate_agreement,
+    gate_failures,
     greedy_generate,
+    serve_greedy,
 )
 from tests.component.helpers import REPEAT_PRONE_PROMPTS, repeat_prone_ids
 
@@ -210,3 +214,43 @@ class TestEvaluate:
         baseline = compute_perplexity(tiny_model, corpus)
         report = evaluate(tiny_model, corpus=corpus, reference_perplexity=baseline)
         assert report.perplexity_delta == pytest.approx(0.0, abs=1e-6)
+
+
+class TestGate:
+    """The gate has to be able to say no, and has to test the engine."""
+
+    async def test_the_serving_engine_is_what_gets_scored(
+        self, tiny_config: Any, tiny_model: Any, reference: ReferenceSet, prompts: list[EvalPrompt]
+    ) -> None:
+        outputs = await serve_greedy(tiny_config, tiny_model, prompts, reference.max_tokens)
+        report = evaluate_agreement(tiny_model, reference, prompts, outputs=outputs)
+        assert report.is_lossless
+
+    async def test_an_engine_bug_is_caught(
+        self,
+        tiny_config: Any,
+        tiny_model: Any,
+        reference: ReferenceSet,
+        prompts: list[EvalPrompt],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Break decode only. Weights and HF generate() stay perfect, which is
+        # exactly the bug the old check could not see.
+        from inferboost.engine.runner import ModelRunner
+
+        real = ModelRunner.decode
+        monkeypatch.setattr(ModelRunner, "decode", lambda self, s, t: -real(self, s, t))
+        outputs = await serve_greedy(tiny_config, tiny_model, prompts, reference.max_tokens)
+        control = evaluate_agreement(tiny_model, reference, prompts)
+        broken = evaluate_agreement(tiny_model, reference, prompts, outputs=outputs)
+        report = QualityReport("m", "float32", 10.0, 10.0, broken)
+        limits = {"max_agreement_drop": 0.1, "max_perplexity_increase": 0.02}
+        assert gate_failures(report, control, **limits)
+        report.agreement = control
+        assert gate_failures(report, control, **limits) == []
+
+    @pytest.mark.parametrize("perplexity", [10.5, float("nan"), None])
+    def test_bad_perplexity_fails(self, perplexity: float | None) -> None:
+        perfect = AgreementReport(1, 1.0, 1.0, 1.0)
+        report = QualityReport("m", "float16", perplexity, 10.0, perfect)
+        assert gate_failures(report, perfect, max_agreement_drop=0.1, max_perplexity_increase=0.02)

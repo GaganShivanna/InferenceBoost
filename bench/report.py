@@ -110,10 +110,14 @@ def _fmt(value: float | None, spread: float | None = None, digits: int = 1) -> s
     return text
 
 
+def _gib(value: float | None) -> float | None:
+    return None if value is None else value / 1024**3
+
+
 def render_matrix_table(groups: list[CellGroup]) -> str:
     """The configuration matrix the PRD asks for, as a markdown table."""
     header = ["Engine", "Workload", "Load", "Req/s", "Tok/s", *[label for _, _, label in _HEADLINE]]
-    header += ["Goodput", "Peak conc.", "Fail"]
+    header += ["Goodput", "Peak conc.", "GPU GiB", "Fail"]
 
     lines = ["| " + " | ".join(header) + " |"]
     lines.append("| " + " | ".join("---" for _ in header) + " |")
@@ -133,6 +137,7 @@ def render_matrix_table(groups: list[CellGroup]) -> str:
             ],
             f"{goodput:.0%}" if goodput is not None else "-",
             _fmt(group.median("max_concurrent_requests"), None, 0),
+            _fmt(_gib(group.median("gpu_memory", "device_used_bytes"))),
             str(failed),
         ]
         lines.append("| " + " | ".join(row) + " |")
@@ -280,6 +285,21 @@ def _warnings(groups: list[CellGroup], summary: dict[str, Any]) -> list[str]:
                 f"`{cell['labels']['load_level']}`; that cell may measure harness overhead."
             )
             break
+
+    for skip in summary.get("skipped_engines", []):
+        out.append(f"`{skip['engine']}` produced no cells: {skip['reason']}")
+
+    # Same workload means same token count. An engine that emitted fewer did
+    # less work, and its throughput is not comparable.
+    expected: dict[str, float] = {}
+    for group in groups:
+        tokens = group.median("total_output_tokens")
+        if tokens is not None and tokens != expected.setdefault(group.workload, tokens):
+            out.append(
+                f"`{group.engine}` / `{group.workload}` at load `{group.load_level}` emitted "
+                f"{tokens:,.0f} tokens where the first engine emitted "
+                f"{expected[group.workload]:,.0f}; do not compare them."
+            )
 
     for group in groups:
         drift = group.median("drift_ratio")

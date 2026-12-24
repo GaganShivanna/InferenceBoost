@@ -1,8 +1,10 @@
 # M7 profile: where a step's time goes
 
-Status: **protocol fixed; Colab T4 ran decode_heavy + hf_contrast. prefill_heavy
-OOM'd at 16×1024 with ``profile_memory``; the experiment YAML now uses
-``profile_memory: false``, ``record_shapes: false``, and prefill concurrency 8.**
+Status: **protocol fixed; Colab T4 uses [`m7_profile_colab.yaml`](../../configs/experiment/m7_profile_colab.yaml)
+(decode_heavy at 8 in-flight, 16 recorded steps, HF contrast, no Chrome
+trace). The full `m7_profile` spec still OOMs on a free T4 (exit 137 /
+SIGKILL) when prefill_heavy and a second HF copy of the model share the
+profiler process.**
 
 M8 is a list of optimisations that each sound plausible. This milestone
 decides which of them get built, by profiling the engine before touching it.

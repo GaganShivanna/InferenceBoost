@@ -1,0 +1,28 @@
+# HF generate() vs our engine on an A100, on the same small workload as the T4
+# run. Saturating load only: finite rates are arrival-capped (see
+# m5_batching_colab.yaml). Compare columns within this run; never divide an A100
+# number by a T4 number and call it an engine speedup.
+name: m5_batching_a100
+description: >
+  Continuous batching against serialised HuggingFace generate() on an A100, at
+  saturating load on the workload used for the T4 result.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline]
+  - name: torch-engine
+    configs: [base, torch]
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

@@ -1,12 +1,14 @@
-# M9: vLLM vs our engine on the M5 Colab saturating cell.
+# M9: vLLM vs our PyTorch engine on the M5 Colab workload.
 #
-# One repeat so a free T4 can finish after M1/M5/M7/M8. vLLM is optional so a
-# missing wheel records a skip rather than failing the matrix.
+# Same Qwen2.5-0.5B checkpoint, 128/128 greedy ignore_eos prompts, open-loop
+# load. `1` req/s is the SLA lens (TTFT); `inf` is saturating throughput, the
+# same cell as the 756 tok/s torch figure. One repeat so a free T4 finishes.
+# vLLM is optional: a missing wheel records a skip, not a failed matrix.
 name: m9_vllm_colab
 description: >
-  Same-session comparison of the torch engine against vLLM on short_colab
-  at saturating load. vLLM is the production reference. Throughput, TTFT,
-  TPOT and GPU memory are recorded for both columns.
+  Direct comparison of the from-scratch PyTorch engine against vLLM on the
+  same short_colab workload. Load 1 req/s (TTFT / goodput) and inf
+  (saturating output tok/s). GPU memory is recorded per cell.
 
 mode: open_loop
 repeats: 1
@@ -21,7 +23,7 @@ engines:
 
 workloads: [short_colab]
 
-request_rates: [inf]
+request_rates: [1.0, inf]
 
 sla:
   ttft_ms: 1000

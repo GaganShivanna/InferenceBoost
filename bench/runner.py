@@ -18,9 +18,15 @@ Three rules are enforced here rather than left to discipline:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
+import os
+import signal
+import subprocess
+import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -172,75 +178,161 @@ async def run_cell(
     return CellResult(labels=labels, summary=summary, outcome=outcome)
 
 
-async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None) -> Path:
-    """Execute every cell and write the run directory. Returns that directory."""
+async def _run_variant(
+    spec: ExperimentSpec, variant: EngineVariant, records_path: Path
+) -> dict[str, Any]:
+    """Every cell of one engine. Appends request records, returns the summaries."""
+    config = variant.build()
+    try:
+        backend = create_backend(config)
+        await backend.start()
+    except BackendUnavailableError as exc:
+        if not variant.optional:
+            raise
+        logger.warning("skipping optional engine %s: %s", variant.name, exc)
+        return {"cells": [], "skipped": str(exc)}
+
+    cells: list[dict[str, Any]] = []
+    try:
+        with records_path.open("a", encoding="utf-8") as records:
+            for workload_name in spec.workloads:
+                workload = WorkloadSpec.load(workload_name)
+                for load_level in spec.load_levels:
+                    for repeat in range(spec.repeats):
+                        logger.info(
+                            "cell engine=%s workload=%s load=%s repeat=%d",
+                            variant.name,
+                            workload_name,
+                            load_level,
+                            repeat,
+                        )
+                        cell = await run_cell(
+                            variant, config, workload, spec, load_level, repeat, backend
+                        )
+                        cells.append(cell.to_dict())
+                        _write_records(records, cell)
+    finally:
+        await backend.stop()
+    return {"cells": cells, "skipped": None}
+
+
+def _run_variant_isolated(
+    spec: ExperimentSpec, variant: EngineVariant, records_path: Path
+) -> dict[str, Any]:
+    """:func:`_run_variant` in a fresh interpreter.
+
+    Process exit is the only thing that reliably returns GPU memory. An engine
+    started after another in the same process competes with the first one's
+    leftovers, and vLLM sizes its cache from whatever it finds free.
+    """
+    with tempfile.TemporaryDirectory(prefix="inferboost-cell-") as tmp:
+        job, out = Path(tmp) / "job.json", Path(tmp) / "out.json"
+        job.write_text(
+            json.dumps(
+                {
+                    "spec": spec.model_dump(mode="python"),
+                    "engine": variant.name,
+                    "records": str(records_path.resolve()),
+                    "out": str(out),
+                }
+            ),
+            encoding="utf-8",
+        )
+        # Its own session, so an engine worker that outlives it can be cleaned up.
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "bench.runner", "--job", str(job)],
+            cwd=repo_root(),
+            start_new_session=True,
+        )
+        try:
+            code = proc.wait()
+        finally:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+        if code == 0 and out.exists():
+            result: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+            return result
+
+    reason = f"engine process exited with code {code}"
+    if not variant.optional:
+        raise RuntimeError(f"{variant.name}: {reason}; its log is above")
+    logger.warning("skipping optional engine %s: %s", variant.name, reason)
+    return {"cells": [], "skipped": reason}
+
+
+async def _run_job(path: Path) -> None:
+    """Child side of :func:`_run_variant_isolated`."""
+    job = json.loads(path.read_text(encoding="utf-8"))
+    spec = ExperimentSpec(**job["spec"])
+    variant = next(e for e in spec.engines if e.name == job["engine"])
+    result = await _run_variant(spec, variant, Path(job["records"]))
+    Path(job["out"]).write_text(json.dumps(result), encoding="utf-8")
+
+
+async def run_experiment(
+    spec: ExperimentSpec, results_root: Path | None = None, *, isolate: bool = False
+) -> Path:
+    """Execute every cell and write the run directory. Returns that directory.
+
+    ``isolate`` gives each engine its own process. The command line turns it on;
+    it is off here so tests can run a tiny matrix without the start-up cost.
+    """
     run_id = new_run_id(spec.name)
     root = Path(results_root or repo_root() / "results") / run_id
     root.mkdir(parents=True, exist_ok=True)
 
     logger.info("experiment %s: %d cells -> %s", spec.name, spec.total_cells(), root)
 
-    cells: list[CellResult] = []
+    cells: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
     records_path = root / "requests.jsonl"
+    records_path.touch()
     first_config: AppConfig | None = None
-    first_dtype: str | None = None
+    failure: Exception | None = None
 
-    with records_path.open("w", encoding="utf-8") as records:
-        for variant in spec.engines:
-            config = variant.build()
-            try:
-                backend = create_backend(config)
-                await backend.start()
-            except BackendUnavailableError as exc:
-                if not variant.optional:
-                    raise
-                logger.warning("skipping optional engine %s: %s", variant.name, exc)
-                skipped.append({"engine": variant.name, "reason": str(exc)})
-                continue
-
-            if first_config is None:
-                first_config = config
-                first_dtype = dtype_name(resolve_dtype(config.model.dtype, backend.caps))
-
-            try:
-                for workload_name in spec.workloads:
-                    workload = WorkloadSpec.load(workload_name)
-                    for load_level in spec.load_levels:
-                        for repeat in range(spec.repeats):
-                            logger.info(
-                                "cell engine=%s workload=%s load=%s repeat=%d",
-                                variant.name,
-                                workload_name,
-                                load_level,
-                                repeat,
-                            )
-                            cell = await run_cell(
-                                variant, config, workload, spec, load_level, repeat, backend
-                            )
-                            cells.append(cell)
-                            _write_records(records, cell)
-            finally:
-                await backend.stop()
+    for variant in spec.engines:
+        try:
+            if isolate:
+                part = await asyncio.to_thread(_run_variant_isolated, spec, variant, records_path)
+            else:
+                part = await _run_variant(spec, variant, records_path)
+        except Exception as exc:
+            # Keep what earlier engines measured: on a rented GPU those cells
+            # are paid for. The failure is re-raised once they are on disk.
+            failure = exc
+            skipped.append({"engine": variant.name, "reason": f"FAILED: {exc}"})
+            break
+        if part["skipped"] is not None:
+            skipped.append({"engine": variant.name, "reason": part["skipped"]})
+            continue
+        cells += part["cells"]
+        first_config = first_config or variant.build()
 
     if first_config is None:
+        if failure is not None:
+            raise failure
         raise RuntimeError(
             f"experiment {spec.name!r} started no engines "
             f"(skipped: {', '.join(s['engine'] for s in skipped) or 'none'})"
         )
 
+    # Touch the GPU only now: a CUDA context in this process during the runs
+    # would be counted against every engine.
+    caps = detect(first_config.device)
     manifest = RunManifest.collect(
         first_config,
-        detect(first_config.device),
+        caps,
         label=spec.name,
         run_id=run_id,
-        resolved_dtype=first_dtype,
+        resolved_dtype=dtype_name(resolve_dtype(first_config.model.dtype, caps)),
         baseline_run_id=spec.baseline_run_id,
         notes=spec.description,
         extra={
             "experiment": spec.model_dump(mode="json"),
             "num_cells": len(cells),
             "skipped_engines": skipped,
+            "process_per_engine": isolate,
         },
     )
     manifest.save(root)
@@ -255,7 +347,7 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
                 "baseline_engine": spec.baseline_engine,
                 "skipped_engines": skipped,
                 "sla": asdict(spec.sla.to_service_level()),
-                "cells": [c.to_dict() for c in cells],
+                "cells": cells,
             },
             indent=2,
         ),
@@ -263,6 +355,8 @@ async def run_experiment(spec: ExperimentSpec, results_root: Path | None = None)
     )
 
     logger.info("wrote %s", root)
+    if failure is not None:
+        raise RuntimeError(f"{failure} (completed cells are saved in {root})") from failure
     return root
 
 
@@ -288,18 +382,27 @@ app = typer.Typer(add_completion=False, help="Run a benchmark experiment.")
 
 @app.command()
 def main(
-    experiment: str = typer.Option(
-        ..., "--experiment", "-e", help="Experiment config name or path"
+    experiment: str | None = typer.Option(
+        None, "--experiment", "-e", help="Experiment config name or path"
     ),
     results_dir: str | None = typer.Option(None, "--results-dir", help="Override results root"),
     report: bool = typer.Option(True, help="Generate a markdown report afterwards"),
+    isolate: bool = typer.Option(True, help="Run each engine in its own process"),
+    job: str | None = typer.Option(None, "--job", hidden=True),
     log_level: str = typer.Option("INFO", "--log-level"),
 ) -> None:
     logging.basicConfig(
         level=log_level.upper(), format="%(asctime)s %(levelname)-7s %(name)s: %(message)s"
     )
+    if job is not None:
+        asyncio.run(_run_job(Path(job)))
+        return
+    if experiment is None:
+        raise typer.BadParameter("--experiment is required")
     spec = ExperimentSpec.load(experiment)
-    root = asyncio.run(run_experiment(spec, Path(results_dir) if results_dir else None))
+    root = asyncio.run(
+        run_experiment(spec, Path(results_dir) if results_dir else None, isolate=isolate)
+    )
 
     if report:
         from bench.report import write_report

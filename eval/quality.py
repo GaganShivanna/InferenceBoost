@@ -25,6 +25,7 @@ honest single number.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import math
@@ -37,8 +38,10 @@ import torch
 import typer
 
 from eval.datasets import EvalPrompt, load_corpus, load_prompts
+from inferboost.config import AppConfig
 from inferboost.device import dtype_name
 from inferboost.models.loader import LoadedModel
+from inferboost.types import GenerationRequest, SamplingParams
 
 logger = logging.getLogger(__name__)
 
@@ -334,8 +337,16 @@ def evaluate_agreement(
     loaded: LoadedModel,
     reference: ReferenceSet,
     prompts: list[EvalPrompt] | None = None,
+    *,
+    outputs: dict[str, list[int]] | None = None,
 ) -> AgreementReport:
-    """Measure how closely this model reproduces the reference outputs."""
+    """Measure how closely a configuration reproduces the reference outputs.
+
+    With ``outputs`` (prompt id to token ids, see :func:`serve_greedy`) those
+    are scored and ``loaded`` only says which device they came from. Without it
+    the model answers through HF ``generate()``, which tests the weights and
+    dtype but *not* the serving engine.
+    """
     prompts = prompts if prompts is not None else load_prompts()
     lookup = reference.by_id()
 
@@ -362,7 +373,10 @@ def evaluate_agreement(
             logger.warning("prompt %s is missing from the reference set; skipping", prompt.id)
             continue
 
-        token_ids, _ = greedy_generate(loaded, prompt.text, reference.max_tokens)
+        if outputs is None:
+            token_ids, _ = greedy_generate(loaded, prompt.text, reference.max_tokens)
+        else:
+            token_ids = outputs[prompt.id]
         exact, positional, prefix = compare_token_ids(token_ids, expected.token_ids)
 
         evaluated += 1
@@ -382,6 +396,73 @@ def evaluate_agreement(
         mean_prefix_match=sum(prefix_scores) / evaluated,
         diverged=diverged,
     )
+
+
+async def serve_greedy(
+    config: AppConfig,
+    loaded: LoadedModel,
+    prompts: list[EvalPrompt],
+    max_tokens: int,
+) -> dict[str, list[int]]:
+    """Answer every prompt through the configured backend, all at once.
+
+    This is the path a real request takes: admission, batched prefill, batched
+    decode, the KV cache. Requests are sent concurrently on purpose, since a
+    batching bug is invisible one request at a time.
+    """
+    from inferboost.backends import create_backend
+
+    requests = [
+        GenerationRequest(
+            prompt="",
+            prompt_token_ids=tuple(
+                loaded.tokenizer(_apply_chat_template(loaded, p.text))["input_ids"]
+            ),
+            sampling=SamplingParams(max_tokens=max_tokens, temperature=0.0),
+        )
+        for p in prompts
+    ]
+    backend = create_backend(config)
+    await backend.start()
+    try:
+        results = await asyncio.gather(*(backend.generate(r) for r in requests))
+    finally:
+        await backend.stop()
+    failed = [p.id for p, r in zip(prompts, results, strict=True) if not r.succeeded]
+    if failed:
+        raise RuntimeError(f"backend {config.backend!r} failed on prompts: {', '.join(failed)}")
+    return {p.id: list(r.token_ids) for p, r in zip(prompts, results, strict=True)}
+
+
+def gate_failures(
+    candidate: QualityReport,
+    control: AgreementReport,
+    *,
+    max_agreement_drop: float,
+    max_perplexity_increase: float,
+) -> list[str]:
+    """Why this configuration should be rejected; empty means it passes.
+
+    Agreement is judged against ``control`` (stock HF at the same dtype), not
+    against 100%: fp16 and bf16 round differently from the fp32 reference, and
+    that loss is not the engine's doing.
+    """
+    failures: list[str] = []
+    if candidate.agreement is None:
+        failures.append("no agreement was measured")
+    else:
+        drop = control.mean_prefix_match - candidate.agreement.mean_prefix_match
+        if drop > max_agreement_drop:
+            failures.append(
+                f"prefix agreement {candidate.agreement.mean_prefix_match:.3f} is {drop:.3f} below "
+                f"stock HF at the same dtype ({control.mean_prefix_match:.3f}); "
+                f"allowed {max_agreement_drop:.3f}"
+            )
+    delta = candidate.perplexity_delta
+    # `not (delta <= limit)` rather than `delta > limit`, so NaN fails.
+    if delta is None or not delta <= max_perplexity_increase:
+        failures.append(f"perplexity change vs fp32 is {delta}; allowed {max_perplexity_increase}")
+    return failures
 
 
 def evaluate(
@@ -432,15 +513,30 @@ def build(
 def check(
     config: list[str] = typer.Option(["base"], "--config", "-c", help="Engine config layers"),
     reference_path: str | None = typer.Option(None, "--reference", "-r"),
+    max_agreement_drop: float = typer.Option(
+        0.10, help="Allowed loss of prefix agreement against stock HF at the same dtype"
+    ),
+    max_perplexity_increase: float = typer.Option(
+        0.02, help="Allowed relative perplexity increase over fp32"
+    ),
+    output: str | None = typer.Option(None, "--output", "-o", help="Also write the JSON here"),
     log_level: str = typer.Option("INFO", "--log-level"),
 ) -> None:
-    """Score a configuration against the stored reference."""
+    """Gate a configuration on quality. Exits 1 when it fails.
+
+    Generation goes through the configured backend, so this tests the serving
+    engine and not only the weights.
+    """
     logging.basicConfig(level=log_level.upper(), format="%(levelname)-7s %(name)s: %(message)s")
 
     from inferboost.config import load_config
     from inferboost.models.loader import load_model
 
-    loaded = load_model(load_config(*config))
+    cfg = load_config(*config)
+    plain = cfg.model_copy(
+        update={"optim": cfg.optim.model_copy(update={"quantization": "none", "compile": False})}
+    )
+    loaded = load_model(plain)
     path = (
         Path(reference_path)
         if reference_path
@@ -449,8 +545,57 @@ def check(
     if not path.exists():
         raise typer.BadParameter(f"no reference at {path}; run `build` first")
 
-    report = evaluate(loaded, ReferenceSet.load(path))
-    typer.echo(json.dumps(report.to_dict(), indent=2))
+    reference = ReferenceSet.load(path)
+    if reference.model != loaded.name:
+        raise typer.BadParameter(f"reference is for {reference.model}, config is {loaded.name}")
+    known = reference.by_id()
+    prompts = [p for p in load_prompts() if p.id in known]
+
+    control = evaluate_agreement(loaded, reference, prompts)
+    fp32 = load_model(
+        plain.model_copy(update={"model": plain.model.model_copy(update={"dtype": "float32"})})
+    )
+    fp32_perplexity = compute_perplexity(fp32)
+    del fp32
+
+    candidate = loaded if cfg.optim.quantization == "none" else load_model(cfg)
+    report = evaluate(candidate, reference_perplexity=fp32_perplexity)
+    del candidate
+    # Weights off the GPU before the backend loads its own copy; vLLM in
+    # particular sizes itself from the memory it finds free.
+    loaded.model.to("cpu")
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+    outputs = asyncio.run(serve_greedy(cfg, loaded, prompts, reference.max_tokens))
+    report.agreement = evaluate_agreement(loaded, reference, prompts, outputs=outputs)
+
+    failures = gate_failures(
+        report,
+        control,
+        max_agreement_drop=max_agreement_drop,
+        max_perplexity_increase=max_perplexity_increase,
+    )
+    payload = {
+        "config": config,
+        "backend": cfg.backend,
+        **report.to_dict(),
+        "hf_same_dtype_agreement": control.to_dict(),
+        "limits": {
+            "max_agreement_drop": max_agreement_drop,
+            "max_perplexity_increase": max_perplexity_increase,
+        },
+        "passed": not failures,
+        "failures": failures,
+    }
+    text = json.dumps(payload, indent=2)
+    typer.echo(text)
+    if output:
+        target = Path(output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    if failures:
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":
