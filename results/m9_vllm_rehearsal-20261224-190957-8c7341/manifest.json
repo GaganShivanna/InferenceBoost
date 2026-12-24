@@ -1,0 +1,199 @@
+{
+  "baseline_run_id": null,
+  "config": {
+    "backend": "torch",
+    "cache": {
+      "block_size": 16,
+      "kind": "contiguous",
+      "max_num_blocks": null,
+      "memory_fraction": 0.85
+    },
+    "device": "auto",
+    "model": {
+      "cache_dir": null,
+      "dtype": "auto",
+      "max_model_len": 2048,
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": null,
+      "tokenizer": null,
+      "trust_remote_code": false
+    },
+    "observability": {
+      "gpu_sample_interval_s": 0.5,
+      "log_level": "INFO",
+      "metrics_enabled": true,
+      "trace_enabled": true
+    },
+    "optim": {
+      "attention": "auto",
+      "batched_prefill": false,
+      "compile": false,
+      "compile_dynamic": false,
+      "compile_mode": "default",
+      "cuda_graphs": false,
+      "quantization": "none"
+    },
+    "results_dir": "results",
+    "sampling": {
+      "max_tokens": 128,
+      "repetition_penalty": 1.0,
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": 0,
+      "top_p": 1.0
+    },
+    "scheduler": {
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 32,
+      "max_queue_size": 2048,
+      "policy": "fcfs",
+      "preemption": "recompute",
+      "watermark": 0.01
+    },
+    "seed": 0,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "request_timeout_s": 300.0
+    },
+    "vllm": {
+      "tuned": false
+    }
+  },
+  "created_at": "2026-12-24T19:20:22.194078+00:00",
+  "extra": {
+    "experiment": {
+      "baseline_engine": "torch-engine",
+      "baseline_run_id": null,
+      "concurrency": [
+        1
+      ],
+      "description": "Rehearsal only, not a result. One repeat of the A100 engine matrix on the 32-request workload.\n",
+      "engines": [
+        {
+          "configs": [
+            "base",
+            "torch"
+          ],
+          "name": "torch-engine",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "batched_prefill"
+          ],
+          "name": "torch-batched-prefill",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "cuda_graphs"
+          ],
+          "name": "torch-cuda-graphs",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "optimized"
+          ],
+          "name": "torch-optimized",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "vllm"
+          ],
+          "name": "vllm-matched",
+          "optional": false,
+          "overrides": {}
+        },
+        {
+          "configs": [
+            "base",
+            "vllm",
+            "vllm_tuned"
+          ],
+          "name": "vllm-tuned",
+          "optional": false,
+          "overrides": {}
+        }
+      ],
+      "mode": "open_loop",
+      "name": "m9_vllm_rehearsal",
+      "repeats": 1,
+      "request_rates": [
+        1.0,
+        Infinity
+      ],
+      "seed": 0,
+      "sla": {
+        "tpot_ms": 100.0,
+        "ttft_ms": 1000.0
+      },
+      "workloads": [
+        "short_colab"
+      ]
+    },
+    "num_cells": 12,
+    "process_per_engine": true,
+    "skipped_engines": []
+  },
+  "git": {
+    "branch": "colab-results/vllm-20261224-185947",
+    "describe": "fc3874b",
+    "dirty": false,
+    "sha": "fc3874b56489c7a479d74db5b89cdb6671294b48"
+  },
+  "hardware": {
+    "compute_capability": "7.5",
+    "cpu_count": 2,
+    "cuda_version": "13.2",
+    "device_kind": "cuda",
+    "device_name": "Tesla T4",
+    "driver_version": "13.2",
+    "hostname": "cf3fd9fd9c6e",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "total_memory_bytes": 15637086208
+  },
+  "label": "m9_vllm_rehearsal",
+  "notes": "Rehearsal only, not a result. One repeat of the A100 engine matrix on the 32-request workload.\n",
+  "packages": {
+    "accelerate": "1.16.0",
+    "numpy": "2.4.6",
+    "tensorrt-llm": null,
+    "tokenizers": "0.23.3",
+    "torch": "2.14.0+cu132",
+    "transformers": "5.25.1",
+    "vllm": "0.35.0"
+  },
+  "python_version": "3.12.3",
+  "resolved_dtype": "float16",
+  "run_id": "m9_vllm_rehearsal-20261224-190957-8c7341"
+}
