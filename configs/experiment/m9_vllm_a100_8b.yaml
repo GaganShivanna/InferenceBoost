@@ -1,0 +1,43 @@
+# The same ladder of optimisations on a model with 16x the parameters.
+#
+# A bigger model raises GPU utilisation by itself, so never credit that to the
+# engine. The question here is how much each optimisation still helps when the
+# GPU has more work per step: compare columns within this run, and compare the
+# *ratios* with m9_vllm_a100, not the raw numbers.
+#
+# Saturating load only, to keep the A100 session short.
+name: m9_vllm_a100_8b
+description: >
+  The m9_vllm_a100 engine matrix on an 8B model, at saturating load.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-engine
+    configs: [base, torch, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-batched-prefill
+    configs: [base, torch, batched_prefill, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-cuda-graphs
+    configs: [base, torch, cuda_graphs, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-optimized
+    configs: [base, torch, optimized, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: vllm-matched
+    configs: [base, vllm, nemotron_8b]
+  - name: vllm-tuned
+    configs: [base, vllm, vllm_tuned, nemotron_8b]
+
+workloads: [mixed_a100]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-engine

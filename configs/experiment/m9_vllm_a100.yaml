@@ -1,22 +1,21 @@
-# M9 headline run: our engine vs vLLM on an A100. Three repeats per cell.
+# Headline run on an A100: what each optimisation does to GPU activity and
+# throughput, with vLLM as the finish line. Three repeats per cell.
 #
-# Two vLLM columns on purpose. `vllm-matched` has our limits (32 sequences, no
+# One change per column, then both together, so a gain has one explanation.
+# vLLM appears twice on purpose. `vllm-matched` has our limits (32 sequences, no
 # prefix cache), so the gap is the serving stack. `vllm-tuned` has vLLM's own
 # defaults, so the gap is what a user would actually see. Report both.
 #
-# Rates: 4 req/s should be below our engine's capacity (read TTFT there), 16
-# above it, and inf is the saturating throughput cell. If the 4 req/s cell shows
-# goodput near zero, it was past capacity: lower it before quoting any TTFT.
+# 4 req/s should be below our engine's capacity: read TTFT there. inf is the
+# saturating cell: read throughput and GPU traces there. If goodput at 4 req/s
+# is near zero it was past capacity, so lower it before quoting any TTFT.
 #
-# HF generate() is not here: serialised, 512 requests would take about half an
-# hour per cell. m5_batching_a100 measures it on the small workload instead.
-#
-# vLLM is not optional: a silent skip would leave a comparison with nothing in it.
+# HF generate() is in m5_batching_a100: serialised, 512 requests would take
+# about half an hour per cell. vLLM is not optional, because a silent skip
+# would leave a comparison with nothing in it.
 name: m9_vllm_a100
 description: >
-  From-scratch PyTorch engine, eager and with CUDA-graph decode, against vLLM
-  with matched limits and with its own defaults. Each engine runs in its own
-  process.
+  Our engine, each optimisation alone, both together, and vLLM as the reference. GPU utilisation, power and token rate are traced for every cell.
 
 mode: open_loop
 repeats: 3
@@ -26,8 +25,14 @@ engines:
   - name: torch-engine
     configs: [base, torch]
     overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-batched-prefill
+    configs: [base, torch, batched_prefill]
+    overrides: {scheduler: {max_queue_size: 2048}}
   - name: torch-cuda-graphs
     configs: [base, torch, cuda_graphs]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-optimized
+    configs: [base, torch, optimized]
     overrides: {scheduler: {max_queue_size: 2048}}
   - name: vllm-matched
     configs: [base, vllm]
@@ -36,7 +41,7 @@ engines:
 
 workloads: [mixed_a100]
 
-request_rates: [4, 16, inf]
+request_rates: [4, inf]
 
 sla:
   ttft_ms: 1000

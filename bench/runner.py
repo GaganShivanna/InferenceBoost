@@ -33,6 +33,7 @@ from typing import Any, Literal
 
 import typer
 
+from bench.gpu_trace import TOKEN_BIN_S, GpuTrace, token_rate
 from bench.loadgen import (
     InProcessClient,
     LoadTestOutcome,
@@ -56,6 +57,8 @@ from inferboost.manifest import RunManifest, new_run_id
 from inferboost.types import GenerationResult
 
 logger = logging.getLogger(__name__)
+
+TRACE_FILE = "gpu_trace.jsonl"
 
 
 class EngineVariant(StrictModel):
@@ -119,9 +122,12 @@ class CellResult:
     labels: dict[str, Any]
     summary: BenchmarkSummary
     outcome: LoadTestOutcome
+    trace: GpuTrace
 
     def to_dict(self) -> dict[str, Any]:
-        return {"labels": self.labels, "summary": self.summary.to_dict()}
+        summary = self.summary.to_dict()
+        summary["gpu_activity"] = self.trace.activity(summary["total_output_tokens"])
+        return {"labels": self.labels, "summary": summary}
 
 
 async def run_cell(
@@ -143,12 +149,13 @@ async def run_cell(
 
     seed_everything(spec.seed + repeat)
 
-    if spec.mode == "open_loop":
-        outcome = await run_open_loop(
-            client, measured, request_rate=float(load_level), seed=spec.seed + repeat
-        )
-    else:
-        outcome = await run_closed_loop(client, measured, concurrency=int(load_level))
+    with GpuTrace() as trace:
+        if spec.mode == "open_loop":
+            outcome = await run_open_loop(
+                client, measured, request_rate=float(load_level), seed=spec.seed + repeat
+            )
+        else:
+            outcome = await run_closed_loop(client, measured, concurrency=int(load_level))
 
     # The engine reports prompt token counts only when it tokenises; for
     # pre-tokenised synthetic workloads the harness knows them exactly.
@@ -175,7 +182,7 @@ async def run_cell(
         labels=labels,
         gpu_memory=snapshot_cuda_memory(),
     )
-    return CellResult(labels=labels, summary=summary, outcome=outcome)
+    return CellResult(labels=labels, summary=summary, outcome=outcome, trace=trace)
 
 
 async def _run_variant(
@@ -211,6 +218,7 @@ async def _run_variant(
                         )
                         cells.append(cell.to_dict())
                         _write_records(records, cell)
+                        _write_trace(records_path.with_name(TRACE_FILE), cell)
     finally:
         await backend.stop()
     return {"cells": cells, "skipped": None}
@@ -365,6 +373,20 @@ def _write_records(handle: Any, cell: CellResult) -> None:
     for result in cell.outcome.results:
         record: dict[str, Any] = {**cell.labels, **_result_record(result)}
         handle.write(json.dumps(record) + "\n")
+
+
+def _write_trace(path: Path, cell: CellResult) -> None:
+    """Append one JSON line with the cell's GPU and token timeline."""
+    outcome = cell.outcome
+    line = {
+        "labels": cell.labels,
+        "duration_s": outcome.duration_s,
+        "gpu": cell.trace.timeline(outcome.started_at),
+        "token_bin_s": TOKEN_BIN_S,
+        "tokens_per_s": token_rate(outcome.results, outcome.started_at, outcome.finished_at),
+    }
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(line) + "\n")
 
 
 def _result_record(result: GenerationResult) -> dict[str, Any]:

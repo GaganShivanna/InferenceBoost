@@ -110,6 +110,10 @@ def _fmt(value: float | None, spread: float | None = None, digits: int = 1) -> s
     return text
 
 
+def _percent(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0f}%"
+
+
 def _gib(value: float | None) -> float | None:
     return None if value is None else value / 1024**3
 
@@ -117,7 +121,7 @@ def _gib(value: float | None) -> float | None:
 def render_matrix_table(groups: list[CellGroup]) -> str:
     """The configuration matrix the PRD asks for, as a markdown table."""
     header = ["Engine", "Workload", "Load", "Req/s", "Tok/s", *[label for _, _, label in _HEADLINE]]
-    header += ["Goodput", "Peak conc.", "GPU GiB", "Fail"]
+    header += ["Goodput", "Peak conc.", "GPU GiB", "GPU util", "J/tok", "Fail"]
 
     lines = ["| " + " | ".join(header) + " |"]
     lines.append("| " + " | ".join("---" for _ in header) + " |")
@@ -138,6 +142,8 @@ def render_matrix_table(groups: list[CellGroup]) -> str:
             f"{goodput:.0%}" if goodput is not None else "-",
             _fmt(group.median("max_concurrent_requests"), None, 0),
             _fmt(_gib(group.median("gpu_memory", "device_used_bytes"))),
+            _percent(group.median("gpu_activity", "mean_util_pct")),
+            _fmt(group.median("gpu_activity", "joules_per_token"), None, 3),
             str(failed),
         ]
         lines.append("| " + " | ".join(row) + " |")

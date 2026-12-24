@@ -11,7 +11,9 @@ All columns use Qwen2.5-0.5B-Instruct, the same requests, greedy decoding with
 | Column | What the gap to it means |
 | --- | --- |
 | `torch-engine` | the baseline: our engine, eager |
+| `torch-batched-prefill` | what packing prompts into one forward buys |
 | `torch-cuda-graphs` | what removing kernel-launch overhead buys |
+| `torch-optimized` | both together |
 | `vllm-matched` | the serving stack alone, at our limits |
 | `vllm-tuned` | what a user would really see: vLLM's own batch limits and prefix cache |
 
@@ -32,6 +34,15 @@ default in both: vLLM warns that disabling it can crash or corrupt output.
 GPU memory is the driver's figure for the whole device, because vLLM's engine
 is a separate process that torch's counters cannot see. vLLM reserves its
 memory fraction up front, so its figure is a reservation, not a need.
+
+Every cell also traces the GPU (`gpu_trace.jsonl`, drawn as `gpu_trace.png`).
+NVML utilisation is the share of time *any* kernel ran, not how much of the GPU
+it used, so read it with power and tokens per second. The same matrix runs on
+Nemotron 8B ([`m9_vllm_a100_8b`](../../configs/experiment/m9_vllm_a100_8b.yaml));
+a bigger model raises utilisation by itself, so compare engines within a run.
+
+On a T4, vLLM runs without CUDA graphs while ours can use them. A T4 result is
+therefore not a fair comparison with vLLM.
 
 ## How to run
 

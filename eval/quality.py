@@ -26,6 +26,7 @@ honest single number.
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 import math
@@ -39,7 +40,7 @@ import typer
 
 from eval.datasets import EvalPrompt, load_corpus, load_prompts
 from inferboost.config import AppConfig
-from inferboost.device import dtype_name
+from inferboost.device import detect, dtype_name
 from inferboost.models.loader import LoadedModel
 from inferboost.types import GenerationRequest, SamplingParams
 
@@ -483,6 +484,14 @@ def evaluate(
     return report
 
 
+def _release_gpu_memory() -> None:
+    # Collect first: HF models contain reference cycles, so `del` alone leaves
+    # the weights allocated.
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 app = typer.Typer(add_completion=False, help="Generate and check quality references.")
 
 
@@ -536,36 +545,46 @@ def check(
     plain = cfg.model_copy(
         update={"optim": cfg.optim.model_copy(update={"quantization": "none", "compile": False})}
     )
-    loaded = load_model(plain)
     path = (
         Path(reference_path)
         if reference_path
-        else ReferenceSet.default_path(loaded.name, loaded.caps.kind)
+        else ReferenceSet.default_path(plain.model.name, detect(plain.device).kind)
     )
     if not path.exists():
         raise typer.BadParameter(f"no reference at {path}; run `build` first")
 
     reference = ReferenceSet.load(path)
-    if reference.model != loaded.name:
-        raise typer.BadParameter(f"reference is for {reference.model}, config is {loaded.name}")
+    if reference.model != plain.model.name:
+        raise typer.BadParameter(
+            f"reference is for {reference.model}, config is {plain.model.name}"
+        )
     known = reference.by_id()
     prompts = [p for p in load_prompts() if p.id in known]
 
-    control = evaluate_agreement(loaded, reference, prompts)
+    # One copy of the weights on the GPU at a time. An 8B model is 32 GB in fp32,
+    # so holding a second copy next to it does not fit a 40 GB card.
     fp32 = load_model(
         plain.model_copy(update={"model": plain.model.model_copy(update={"dtype": "float32"})})
     )
     fp32_perplexity = compute_perplexity(fp32)
     del fp32
+    _release_gpu_memory()
 
-    candidate = loaded if cfg.optim.quantization == "none" else load_model(cfg)
-    report = evaluate(candidate, reference_perplexity=fp32_perplexity)
-    del candidate
+    loaded = load_model(plain)
+    control = evaluate_agreement(loaded, reference, prompts)
+
+    if cfg.optim.quantization == "none":
+        report = evaluate(loaded, reference_perplexity=fp32_perplexity)
+    else:
+        loaded.model.to("cpu")
+        _release_gpu_memory()
+        candidate = load_model(cfg)
+        report = evaluate(candidate, reference_perplexity=fp32_perplexity)
+        del candidate
     # Weights off the GPU before the backend loads its own copy; vLLM in
     # particular sizes itself from the memory it finds free.
     loaded.model.to("cpu")
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    _release_gpu_memory()
 
     outputs = asyncio.run(serve_greedy(cfg, loaded, prompts, reference.max_tokens))
     report.agreement = evaluate_agreement(loaded, reference, prompts, outputs=outputs)

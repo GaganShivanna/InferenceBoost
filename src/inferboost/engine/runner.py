@@ -222,13 +222,7 @@ class ModelRunner:
         pos_t = torch.tensor(lengths, dtype=torch.long, device=device)
         input_ids = torch.tensor([[t] for t in token_ids], dtype=torch.long, device=device)
 
-        allowed = torch.arange(kv_len, device=device).unsqueeze(0) <= pos_t.unsqueeze(1)
-        mask = allowed[:, None, None, :]
-        if self._additive_mask:
-            dtype = self.kv_cache.dtype
-            mask = torch.zeros(mask.shape, dtype=dtype, device=device).masked_fill(
-                ~mask, torch.finfo(dtype).min
-            )
+        mask = self.decode_mask(pos_t, kv_len)
 
         if self._graph_pool is not None:
             logits = self._graph_pool.decode(slot_t, pos_t, input_ids, mask, kv_len)
@@ -237,6 +231,22 @@ class ModelRunner:
         for s in slots:
             self.kv_cache.lengths[s] += 1
         return logits
+
+    def decode_mask(self, positions: torch.Tensor, kv_len: int) -> torch.Tensor:
+        """``[batch, 1, 1, kv_len]``: each row sees its own history and new token."""
+        steps = torch.arange(kv_len, device=self.device)
+        mask = (steps.unsqueeze(0) <= positions.unsqueeze(1))[:, None, None, :]
+        if self._additive_mask:
+            dtype = self.kv_cache.dtype
+            mask = torch.zeros(mask.shape, dtype=dtype, device=self.device).masked_fill(
+                ~mask, torch.finfo(dtype).min
+            )
+        return mask
+
+    def precapture_graphs(self, max_batch: int) -> None:
+        """Build every decode graph now. Only valid while no sequence is running."""
+        if self._graph_pool is not None:
+            self._graph_pool.precapture(max_batch)
 
     def run_decode_forward(
         self,
@@ -290,9 +300,11 @@ class ModelRunner:
         q_idx = torch.arange(max_n, device=device)
         k_idx = torch.arange(max_n, device=device)
         causal = q_idx.view(1, 1, max_n, 1) >= k_idx.view(1, 1, 1, max_n)
-        valid_q = q_idx.view(1, 1, max_n, 1) < length_t.view(batch, 1, 1, 1)
+        # Mask padded keys only. Also masking the padded *queries* would leave rows
+        # with nothing to attend to, which the CUDA attention kernels turn into
+        # NaN; the outputs at those positions are never read anyway.
         valid_k = k_idx.view(1, 1, 1, max_n) < length_t.view(batch, 1, 1, 1)
-        mask = causal & valid_q & valid_k
+        mask = causal & valid_k
         if self._additive_mask:
             dtype = self.kv_cache.dtype
             mask = torch.zeros(mask.shape, dtype=dtype, device=device).masked_fill(
@@ -307,13 +319,17 @@ class ModelRunner:
             past_len=0,
             prefill_lengths=lengths,
         )
+        # Project only positions that end some prompt. Logits for every padded
+        # position would be gigabytes on a full batch of long prompts.
+        ends = sorted({n - 1 for n in lengths})
         logits = self._forward(
             input_ids=input_ids,
             position_ids=position_ids,
             attention_mask=mask,
             past_key_values=view,
+            logits_to_keep=torch.tensor(ends, dtype=torch.long, device=device),
         )
         for slot, n in zip(slots, lengths, strict=True):
             self.kv_cache.lengths[slot] = n
-        last = length_t - 1
+        last = torch.tensor([ends.index(n - 1) for n in lengths], device=device)
         return logits[torch.arange(batch, device=device), last]

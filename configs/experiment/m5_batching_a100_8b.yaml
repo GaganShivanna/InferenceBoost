@@ -1,0 +1,26 @@
+# HF generate() vs our engine on the 8B model: the "before" picture for its GPU
+# trace. Same small workload as m5_batching_a100. Two repeats, because HF is slow
+# and its throughput barely varies.
+name: m5_batching_a100_8b
+description: >
+  Continuous batching against serialised HuggingFace generate() on an 8B model.
+
+mode: open_loop
+repeats: 2
+seed: 0
+
+engines:
+  - name: hf-baseline
+    configs: [base, hf_baseline, nemotron_8b]
+  - name: torch-engine
+    configs: [base, torch, nemotron_8b]
+
+workloads: [short_colab]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: hf-baseline

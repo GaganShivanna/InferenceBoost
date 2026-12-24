@@ -17,6 +17,8 @@ DISPLAY_NAME = {
     "hf-baseline": "HF generate()",
     "torch-engine": "Ours",
     "torch-cuda-graphs": "Ours +\nCUDA graphs",
+    "torch-batched-prefill": "Ours +\nbatched prefill",
+    "torch-optimized": "Ours +\nboth",
     "vllm": "vLLM",
     "vllm-matched": "vLLM\n(matched limits)",
     "vllm-tuned": "vLLM\n(its defaults)",
@@ -24,12 +26,25 @@ DISPLAY_NAME = {
 }
 
 
-def _color(engine: str) -> str:
+def engine_color(engine: str) -> str:
     if engine.startswith("vllm"):
-        return "#ea580c"
+        return "#f47230"
     if engine.startswith("torch"):
-        return "#2563eb"
+        return "#257de0"
     return "#64748b"
+
+
+def display_name(engine: str, run_dir: Path) -> str:
+    """Axis label, saying so when vLLM had to run without its CUDA graphs."""
+    name = DISPLAY_NAME.get(engine, engine)
+    manifest_path = run_dir / "manifest.json"
+    if engine.startswith("vllm") and manifest_path.exists():
+        hardware = json.loads(manifest_path.read_text(encoding="utf-8"))["hardware"]
+        capability = hardware.get("compute_capability")
+        # Mirrors vllm_backend.engine_kwargs, which forces eager before Ampere.
+        if capability is not None and float(capability) < 8.0:
+            name += "\nCUDA graphs OFF"
+    return name
 
 
 def chart_title(summary_path: str | Path) -> str:
@@ -74,12 +89,18 @@ def plot_torch_vs_vllm(
         panels.append((str(finite[0]), f"TTFT p95 at {finite[0]:g} req/s", "ttft_ms", "p95"))
 
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(5.6 * len(panels), 4.4), constrained_layout=True, squeeze=False
+        1,
+        len(panels),
+        figsize=(max(5.6, 1.15 * len(engines)) * len(panels), 4.4),
+        constrained_layout=True,
+        squeeze=False,
     )
     fig.suptitle(chart_title(summary_path), fontsize=11)
     for ax, (load, title, metric, sub) in zip(axes[0], panels, strict=True):
         cells = [by_cell.get((e, load)) for e in engines]
         _bars(ax, engines, cells, metric, sub)
+        labels = [display_name(e, Path(summary_path).parent) for e in engines]
+        ax.set_xticks(range(len(engines)), labels, fontsize=7)
         ax.set_title(title)
         ax.set_ylabel("output tokens / s" if sub is None else "milliseconds (lower is better)")
 
@@ -105,7 +126,7 @@ def _bars(
         if median is None:
             continue
         whisker = [[median - min(values)], [max(values) - median]]
-        ax.bar(x, median, width=0.62, color=_color(engine), yerr=whisker, capsize=4)
+        ax.bar(x, median, width=0.62, color=engine_color(engine), yerr=whisker, capsize=4)
         ax.annotate(
             f"{median:,.0f}",
             (x, max(values)),
@@ -114,7 +135,6 @@ def _bars(
             ha="center",
             fontsize=9,
         )
-    ax.set_xticks(range(len(engines)), [DISPLAY_NAME.get(e, e) for e in engines], fontsize=8)
     ax.margins(y=0.12)
     ax.grid(axis="y", alpha=0.3)
     ax.set_axisbelow(True)

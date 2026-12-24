@@ -7,5 +7,6 @@
 !**/manifest.json
 !**/summary.json
 !**/requests.jsonl
+!**/gpu_trace.jsonl
 !**/profile_summary.json
 !**/key_averages*.txt

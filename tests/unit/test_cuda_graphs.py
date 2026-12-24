@@ -92,4 +92,14 @@ def test_graphed_decode_matches_eager_on_cuda(tiny_config: Any) -> None:
     result = tokens(graphed)
     pool = graphed.runner._graph_pool
     assert pool is not None and pool._graphs and not pool.disabled
-    assert result == tokens(LLMEngine(config, model))
+    eager = tokens(LLMEngine(config, model))
+    assert result == eager
+
+    # Captured up front, serving must not need any new graph.
+    ready = LLMEngine(graphed_config, model)
+    ready.runner.precapture_graphs(4)
+    ready_pool = ready.runner._graph_pool
+    assert ready_pool is not None and not ready_pool.disabled
+    captured = len(ready_pool._graphs)
+    assert tokens(ready) == eager
+    assert len(ready_pool._graphs) == captured

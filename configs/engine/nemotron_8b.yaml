@@ -1,0 +1,9 @@
+# Llama-3.1-Nemotron-Nano-8B: 16x the parameters of the default model. Layer it
+# last, on any engine config.
+#
+# Plain Llama architecture, which is why it was picked: newer Nemotrons mix in
+# Mamba layers, whose state does not fit our KV cache. About 16 GB of weights in
+# bf16 plus 8 GB of cache at 32 slots, so it needs an A100, not a T4.
+model:
+  name: nvidia/Llama-3.1-Nemotron-Nano-8B-v1
+  revision: 54641c1611fcff44fa4865626462445e0a153fc7

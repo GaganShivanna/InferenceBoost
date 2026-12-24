@@ -63,6 +63,28 @@ class DecodeGraphPool:
         self._memory_pool: Any | None = None
         self.disabled = False
 
+    def precapture(self, max_batch: int) -> None:
+        """Capture every ``(batch, bucket)`` shape before serving starts.
+
+        Capturing lazily costs several forwards the first time each shape
+        appears, which lands on real requests. The cache must be empty: capture
+        writes dummy tokens at position 0, which the next prefill overwrites.
+        """
+        runner = self._runner
+        limit = runner.kv_cache.max_model_len
+        buckets = sorted({min(size, limit) for size in KV_BUCKETS} | {limit}, reverse=True)
+        # Largest first, so smaller graphs reuse the memory of bigger ones.
+        for bucket in buckets:
+            for batch in range(max_batch, 0, -1):
+                if self.disabled:
+                    return
+                slots = torch.arange(batch, device=runner.device)
+                positions = torch.zeros(batch, dtype=torch.long, device=runner.device)
+                input_ids = torch.zeros(batch, 1, dtype=torch.long, device=runner.device)
+                mask = runner.decode_mask(positions, bucket)
+                self._capture((batch, bucket), slots, positions, input_ids, mask, bucket)
+        logger.info("captured %d decode graphs", len(self._graphs))
+
     def decode(
         self,
         slots: torch.Tensor,
@@ -137,7 +159,7 @@ class DecodeGraphPool:
             kv_len=kv_len,
         )
         self._graphs[key] = captured
-        logger.info("captured CUDA graph for decode batch=%d kv_len=%d", key[0], key[1])
+        logger.debug("captured CUDA graph for decode batch=%d kv_len=%d", key[0], key[1])
         return captured
 
 

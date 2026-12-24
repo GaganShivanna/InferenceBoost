@@ -164,3 +164,53 @@ class TestInt8Engine:
         events = next(iter(streams.values()))
         assert len(events) == 4
         assert events[-1].finish_reason == "length"
+
+
+def test_batched_prefill_never_fully_masks_a_row(
+    tiny_config: Any, tiny_model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # CUDA attention kernels return NaN for a row with nothing to attend to. The
+    # CPU kernel hides that, so check the mask itself, and that only the needed
+    # logits are computed.
+    seen: dict[str, torch.Tensor] = {}
+    real = ModelRunner._forward
+
+    def spy(self: ModelRunner, **kwargs: Any) -> torch.Tensor:
+        logits = real(self, **kwargs)
+        seen.update(mask=kwargs["attention_mask"], logits=logits)
+        return logits
+
+    monkeypatch.setattr(ModelRunner, "_forward", spy)
+    cache = ContiguousKVCache.from_config(
+        tiny_config, tiny_model.architecture, tiny_model.dtype, tiny_model.caps, 64
+    )
+    runner = ModelRunner(tiny_model, cache)
+    prompts = [[5, 6, 7, 8, 9, 10], [5, 6], [11, 12]]
+    slots = [cache.allocate(8) for _ in prompts]
+    batched = runner.prefill_batch(slots, prompts)
+    assert seen["mask"].dtype == torch.bool and seen["mask"].any(dim=-1).all()
+    assert seen["logits"].shape[1] == 2  # two distinct prompt lengths
+    for row, ids in zip(batched, prompts, strict=True):
+        torch.testing.assert_close(row.float(), hf_logits(tiny_model, ids)[-1])
+
+
+@pytest.mark.gpu
+def test_batched_prefill_matches_serial_on_cuda(tiny_config: Any) -> None:
+    from inferboost.device import detect
+    from inferboost.models.loader import load_model
+
+    config = tiny_config.model_copy(update={"device": "cuda"})
+    model = load_model(config, detect("cuda"))
+
+    def tokens(engine: LLMEngine) -> list[list[int]]:
+        requests = [
+            GenerationRequest(
+                prompt="Hello world " * (3 * i + 1),
+                sampling=SamplingParams(max_tokens=12, ignore_eos=True),
+            )
+            for i in range(4)
+        ]
+        streams = engine.generate_sync(requests)
+        return [[e.token_id for e in streams[r.request_id]] for r in requests]
+
+    assert tokens(LLMEngine(batched_config(config), model)) == tokens(LLMEngine(config, model))

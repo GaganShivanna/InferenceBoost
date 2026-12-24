@@ -65,6 +65,9 @@ class TorchEngineBackend(InferenceBackend):
     def _build(self) -> LLMEngine:
         model = load_model(self.config, self.caps)
         core = LLMEngine(self.config, model)
+        core.runner.precapture_graphs(
+            min(self.config.scheduler.max_num_seqs, core.kv_cache.num_slots)
+        )
         # Pay for lazy context creation, kernel selection and allocator
         # growth here rather than in the first measured request.
         core.generate_sync(
