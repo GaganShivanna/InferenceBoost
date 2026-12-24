@@ -1,0 +1,39 @@
+{
+  "config": [
+    "base",
+    "torch",
+    "batched_prefill"
+  ],
+  "backend": "torch",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dtype": "float16",
+  "perplexity": 27.382276563618845,
+  "reference_perplexity": 27.386398150088137,
+  "perplexity_delta": -0.00015049757352917977,
+  "agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.9583333333333334,
+    "token_agreement": 0.982421875,
+    "mean_prefix_match": 0.982421875,
+    "num_diverged": 1,
+    "diverged": [
+      "code-01"
+    ]
+  },
+  "hf_same_dtype_agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.9583333333333334,
+    "token_agreement": 0.9722222222222222,
+    "mean_prefix_match": 0.9704861111111112,
+    "num_diverged": 1,
+    "diverged": [
+      "write-01"
+    ]
+  },
+  "limits": {
+    "max_agreement_drop": 0.1,
+    "max_perplexity_increase": 0.02
+  },
+  "passed": true,
+  "failures": []
+}
