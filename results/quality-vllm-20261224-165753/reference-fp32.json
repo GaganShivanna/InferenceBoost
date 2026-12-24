@@ -3,7 +3,7 @@
   "dtype": "float32",
   "device": "cuda",
   "max_tokens": 64,
-  "created_at": "2026-12-24T16:58:48.186907+00:00",
+  "created_at": "2026-12-24T17:22:26.966671+00:00",
   "outputs": [
     {
       "id": "fact-01",
