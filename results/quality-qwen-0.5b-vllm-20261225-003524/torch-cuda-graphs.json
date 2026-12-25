@@ -1,0 +1,60 @@
+{
+  "config": [
+    "base",
+    "torch",
+    "cuda_graphs"
+  ],
+  "backend": "torch",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dtype": "bfloat16",
+  "perplexity": 27.407798156058075,
+  "reference_perplexity": 27.38639326911717,
+  "perplexity_delta": 0.0007815883869980436,
+  "agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.5,
+    "token_agreement": 0.753952132936508,
+    "mean_prefix_match": 0.7424503968253968,
+    "num_diverged": 12,
+    "diverged": [
+      "fact-04",
+      "explain-02",
+      "explain-03",
+      "explain-04",
+      "explain-05",
+      "code-01",
+      "code-03",
+      "reason-02",
+      "summary-02",
+      "write-01",
+      "write-03",
+      "long-01"
+    ]
+  },
+  "hf_same_dtype_agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.5416666666666666,
+    "token_agreement": 0.7696701388888889,
+    "mean_prefix_match": 0.7575173611111111,
+    "num_diverged": 11,
+    "diverged": [
+      "fact-03",
+      "fact-04",
+      "explain-02",
+      "explain-03",
+      "explain-04",
+      "code-01",
+      "reason-02",
+      "summary-02",
+      "write-01",
+      "chat-02",
+      "long-01"
+    ]
+  },
+  "limits": {
+    "max_agreement_drop": 0.1,
+    "max_perplexity_increase": 0.02
+  },
+  "passed": true,
+  "failures": []
+}
