@@ -1,0 +1,164 @@
+{
+  "baseline_run_id": null,
+  "config": {
+    "backend": "torch",
+    "cache": {
+      "block_size": 16,
+      "kind": "contiguous",
+      "max_num_blocks": null,
+      "memory_fraction": 0.85
+    },
+    "device": "auto",
+    "model": {
+      "cache_dir": null,
+      "dtype": "auto",
+      "max_model_len": 2048,
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": null,
+      "tokenizer": null,
+      "trust_remote_code": false
+    },
+    "observability": {
+      "gpu_sample_interval_s": 0.5,
+      "log_level": "INFO",
+      "metrics_enabled": true,
+      "trace_enabled": true
+    },
+    "optim": {
+      "attention": "auto",
+      "batched_prefill": true,
+      "compile": false,
+      "compile_dynamic": false,
+      "compile_mode": "default",
+      "cuda_graphs": true,
+      "inplace_kv": false,
+      "quantization": "none"
+    },
+    "results_dir": "results",
+    "sampling": {
+      "max_tokens": 128,
+      "repetition_penalty": 1.0,
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": 0,
+      "top_p": 1.0
+    },
+    "scheduler": {
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 32,
+      "max_queue_size": 2048,
+      "policy": "fcfs",
+      "preemption": "recompute",
+      "watermark": 0.01
+    },
+    "seed": 0,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "request_timeout_s": 300.0
+    },
+    "vllm": {
+      "tuned": false
+    }
+  },
+  "created_at": "2026-12-25T03:55:51.571733+00:00",
+  "extra": {
+    "experiment": {
+      "baseline_engine": "torch-optimized",
+      "baseline_run_id": null,
+      "concurrency": [
+        1
+      ],
+      "description": "Rehearsal only, not a result. One repeat of the m9_kv engines on the 32-request workload.\n",
+      "engines": [
+        {
+          "configs": [
+            "base",
+            "torch",
+            "optimized"
+          ],
+          "name": "torch-optimized",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "optimized",
+            "inplace_kv"
+          ],
+          "name": "torch-inplace-kv",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "vllm"
+          ],
+          "name": "vllm-matched",
+          "optional": false,
+          "overrides": {}
+        }
+      ],
+      "mode": "open_loop",
+      "name": "m9_kv_rehearsal",
+      "repeats": 1,
+      "request_rates": [
+        1.0,
+        Infinity
+      ],
+      "seed": 0,
+      "sla": {
+        "tpot_ms": 100.0,
+        "ttft_ms": 1000.0
+      },
+      "workloads": [
+        "short_colab"
+      ]
+    },
+    "num_cells": 6,
+    "process_per_engine": true,
+    "skipped_engines": []
+  },
+  "git": {
+    "branch": "colab-results/vllm-20261225-034331",
+    "describe": "d5ed84f",
+    "dirty": false,
+    "sha": "d5ed84f2133240c09264066384dff4fbd3107fa7"
+  },
+  "hardware": {
+    "compute_capability": "7.5",
+    "cpu_count": 2,
+    "cuda_version": "13.2",
+    "device_kind": "cuda",
+    "device_name": "Tesla T4",
+    "driver_version": "13.2",
+    "hostname": "3ba73c387e86",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "total_memory_bytes": 15637086208
+  },
+  "label": "m9_kv_rehearsal",
+  "notes": "Rehearsal only, not a result. One repeat of the m9_kv engines on the 32-request workload.\n",
+  "packages": {
+    "accelerate": "1.16.0",
+    "numpy": "2.4.6",
+    "tensorrt-llm": null,
+    "tokenizers": "0.23.3",
+    "torch": "2.14.0+cu132",
+    "transformers": "5.25.1",
+    "vllm": "0.35.0"
+  },
+  "python_version": "3.12.3",
+  "resolved_dtype": "float16",
+  "run_id": "m9_kv_rehearsal-20261225-035051-f11c0f"
+}
