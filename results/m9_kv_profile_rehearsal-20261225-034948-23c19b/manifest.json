@@ -1,0 +1,271 @@
+{
+  "baseline_run_id": null,
+  "config": {
+    "backend": "torch",
+    "cache": {
+      "block_size": 16,
+      "kind": "contiguous",
+      "max_num_blocks": null,
+      "memory_fraction": 0.85
+    },
+    "device": "auto",
+    "model": {
+      "cache_dir": null,
+      "dtype": "auto",
+      "max_model_len": 2048,
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": null,
+      "tokenizer": null,
+      "trust_remote_code": false
+    },
+    "observability": {
+      "gpu_sample_interval_s": 0.5,
+      "log_level": "INFO",
+      "metrics_enabled": true,
+      "trace_enabled": true
+    },
+    "optim": {
+      "attention": "auto",
+      "batched_prefill": false,
+      "compile": false,
+      "compile_dynamic": false,
+      "compile_mode": "default",
+      "cuda_graphs": false,
+      "inplace_kv": false,
+      "quantization": "none"
+    },
+    "results_dir": "results",
+    "sampling": {
+      "max_tokens": 128,
+      "repetition_penalty": 1.0,
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": 0,
+      "top_p": 1.0
+    },
+    "scheduler": {
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 32,
+      "max_queue_size": 512,
+      "policy": "fcfs",
+      "preemption": "recompute",
+      "watermark": 0.01
+    },
+    "seed": 0,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "request_timeout_s": 300.0
+    },
+    "vllm": {
+      "tuned": false
+    }
+  },
+  "created_at": "2026-12-25T03:49:48.481705+00:00",
+  "extra": {
+    "mode": "torch",
+    "profile": {
+      "description": "Eager decode with the KV history copied out of its slots, then attended in place.\n",
+      "export_chrome_trace": false,
+      "name": "m9_kv_profile_rehearsal",
+      "profile_memory": false,
+      "record_shapes": false,
+      "scenarios": [
+        {
+          "concurrency": 32,
+          "description": "the KV history is copied and grouped heads expanded, every layer, every token",
+          "engine": {
+            "configs": [
+              "base",
+              "torch"
+            ],
+            "name": "torch-engine",
+            "overrides": {}
+          },
+          "name": "gather",
+          "schedule": null,
+          "workload": "short_colab"
+        },
+        {
+          "concurrency": 32,
+          "description": "the same steps, reading the KV buffers where they lie",
+          "engine": {
+            "configs": [
+              "base",
+              "torch",
+              "inplace_kv"
+            ],
+            "name": "torch-inplace-kv",
+            "overrides": {}
+          },
+          "name": "inplace",
+          "schedule": null,
+          "workload": "short_colab"
+        }
+      ],
+      "schedule": {
+        "active_steps": 16,
+        "wait_steps": 20,
+        "warmup_steps": 3
+      },
+      "seed": 0,
+      "top_n": 25,
+      "with_stack": false
+    },
+    "scenario_configs": {
+      "gather": {
+        "backend": "torch",
+        "cache": {
+          "block_size": 16,
+          "kind": "contiguous",
+          "max_num_blocks": null,
+          "memory_fraction": 0.85
+        },
+        "device": "auto",
+        "model": {
+          "cache_dir": null,
+          "dtype": "auto",
+          "max_model_len": 2048,
+          "name": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": null,
+          "tokenizer": null,
+          "trust_remote_code": false
+        },
+        "observability": {
+          "gpu_sample_interval_s": 0.5,
+          "log_level": "INFO",
+          "metrics_enabled": true,
+          "trace_enabled": true
+        },
+        "optim": {
+          "attention": "auto",
+          "batched_prefill": false,
+          "compile": false,
+          "compile_dynamic": false,
+          "compile_mode": "default",
+          "cuda_graphs": false,
+          "inplace_kv": false,
+          "quantization": "none"
+        },
+        "results_dir": "results",
+        "sampling": {
+          "max_tokens": 128,
+          "repetition_penalty": 1.0,
+          "seed": null,
+          "temperature": 0.0,
+          "top_k": 0,
+          "top_p": 1.0
+        },
+        "scheduler": {
+          "max_num_batched_tokens": 8192,
+          "max_num_seqs": 32,
+          "max_queue_size": 512,
+          "policy": "fcfs",
+          "preemption": "recompute",
+          "watermark": 0.01
+        },
+        "seed": 0,
+        "server": {
+          "host": "127.0.0.1",
+          "port": 8000,
+          "request_timeout_s": 300.0
+        },
+        "vllm": {
+          "tuned": false
+        }
+      },
+      "inplace": {
+        "backend": "torch",
+        "cache": {
+          "block_size": 16,
+          "kind": "contiguous",
+          "max_num_blocks": null,
+          "memory_fraction": 0.85
+        },
+        "device": "auto",
+        "model": {
+          "cache_dir": null,
+          "dtype": "auto",
+          "max_model_len": 2048,
+          "name": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": null,
+          "tokenizer": null,
+          "trust_remote_code": false
+        },
+        "observability": {
+          "gpu_sample_interval_s": 0.5,
+          "log_level": "INFO",
+          "metrics_enabled": true,
+          "trace_enabled": true
+        },
+        "optim": {
+          "attention": "auto",
+          "batched_prefill": false,
+          "compile": false,
+          "compile_dynamic": false,
+          "compile_mode": "default",
+          "cuda_graphs": false,
+          "inplace_kv": true,
+          "quantization": "none"
+        },
+        "results_dir": "results",
+        "sampling": {
+          "max_tokens": 128,
+          "repetition_penalty": 1.0,
+          "seed": null,
+          "temperature": 0.0,
+          "top_k": 0,
+          "top_p": 1.0
+        },
+        "scheduler": {
+          "max_num_batched_tokens": 8192,
+          "max_num_seqs": 32,
+          "max_queue_size": 512,
+          "policy": "fcfs",
+          "preemption": "recompute",
+          "watermark": 0.01
+        },
+        "seed": 0,
+        "server": {
+          "host": "127.0.0.1",
+          "port": 8000,
+          "request_timeout_s": 300.0
+        },
+        "vllm": {
+          "tuned": false
+        }
+      }
+    }
+  },
+  "git": {
+    "branch": "colab-results/vllm-20261225-034331",
+    "describe": "21a3e28",
+    "dirty": false,
+    "sha": "21a3e28c72d2092c1d158afb0dc23057b14c954c"
+  },
+  "hardware": {
+    "compute_capability": "7.5",
+    "cpu_count": 2,
+    "cuda_version": "13.2",
+    "device_kind": "cuda",
+    "device_name": "Tesla T4",
+    "driver_version": "13.2",
+    "hostname": "3ba73c387e86",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "total_memory_bytes": 15637086208
+  },
+  "label": "m9_kv_profile_rehearsal",
+  "notes": "Eager decode with the KV history copied out of its slots, then attended in place.\n",
+  "packages": {
+    "accelerate": "1.16.0",
+    "numpy": "2.4.6",
+    "tensorrt-llm": null,
+    "tokenizers": "0.23.3",
+    "torch": "2.14.0+cu132",
+    "transformers": "5.25.1",
+    "vllm": "0.35.0"
+  },
+  "python_version": "3.12.3",
+  "resolved_dtype": "float16",
+  "run_id": "m9_kv_profile_rehearsal-20261225-034948-23c19b"
+}
