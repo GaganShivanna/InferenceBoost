@@ -43,6 +43,24 @@ def kv_bucket(kv_len: int, max_model_len: int) -> int:
     return max_model_len
 
 
+#: In-place decode needs only a few batch sizes (see :func:`row_bucket`), which
+#: leaves room for finer lengths. A 1,030-token batch then reads 1,152 positions
+#: rather than 2,048.
+INPLACE_KV_STEP = 128
+
+
+def inplace_kv_bucket(kv_len: int, max_model_len: int) -> int:
+    return min(-(-kv_len // INPLACE_KV_STEP) * INPLACE_KV_STEP, max_model_len)
+
+
+def row_bucket(rows: int, num_slots: int) -> int:
+    """Round a row count up to 1, 2, 4, or a multiple of 8, within ``num_slots``."""
+    for size in (1, 2, 4):
+        if rows <= size:
+            return min(size, num_slots)
+    return min(-(-rows // 8) * 8, num_slots)
+
+
 @dataclass
 class CapturedDecode:
     graph: torch.cuda.CUDAGraph
@@ -72,10 +90,15 @@ class DecodeGraphPool:
         """
         runner = self._runner
         limit = runner.kv_cache.max_model_len
-        buckets = sorted({min(size, limit) for size in KV_BUCKETS} | {limit}, reverse=True)
+        if runner.inplace_kv:
+            lengths = {inplace_kv_bucket(n, limit) for n in range(1, limit + 1)}
+            batches = {row_bucket(n, max_batch) for n in range(1, max_batch + 1)}
+        else:
+            lengths = {min(size, limit) for size in KV_BUCKETS} | {limit}
+            batches = set(range(1, max_batch + 1))
         # Largest first, so smaller graphs reuse the memory of bigger ones.
-        for bucket in buckets:
-            for batch in range(max_batch, 0, -1):
+        for bucket in sorted(lengths, reverse=True):
+            for batch in sorted(batches, reverse=True):
                 if self.disabled:
                     return
                 slots = torch.arange(batch, device=runner.device)
@@ -97,7 +120,8 @@ class DecodeGraphPool:
             return self._runner.run_decode_forward(slots, positions, input_ids, mask, kv_len)
 
         batch = int(slots.shape[0])
-        bucket = kv_bucket(kv_len, self._runner.kv_cache.max_model_len)
+        to_bucket = inplace_kv_bucket if self._runner.inplace_kv else kv_bucket
+        bucket = to_bucket(kv_len, self._runner.kv_cache.max_model_len)
         if bucket != kv_len:
             mask = _pad_mask(mask, bucket, self._runner)
         key = (batch, bucket)

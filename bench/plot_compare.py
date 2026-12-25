@@ -19,6 +19,7 @@ DISPLAY_NAME = {
     "torch-cuda-graphs": "Ours +\nCUDA graphs",
     "torch-batched-prefill": "Ours +\nbatched prefill",
     "torch-optimized": "Ours +\nboth",
+    "torch-inplace-kv": "Ours + both +\nin-place KV",
     "vllm": "vLLM",
     "vllm-matched": "vLLM\n(matched limits)",
     "vllm-tuned": "vLLM\n(its defaults)",

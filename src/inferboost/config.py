@@ -106,6 +106,13 @@ class OptimConfig(StrictModel):
     attention: Literal["auto", "math", "sdpa", "flash", "mem_efficient"] = "auto"
     batched_prefill: bool = False
     cuda_graphs: bool = False
+    inplace_kv: bool = Field(
+        default=False,
+        description=(
+            "Decode attends to the contiguous KV buffers directly instead of copying "
+            "the running slots out and expanding grouped heads"
+        ),
+    )
 
 
 class VLLMConfig(StrictModel):

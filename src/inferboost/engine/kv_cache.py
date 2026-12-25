@@ -252,6 +252,10 @@ class ContiguousKVCache:
         values = self.values[layer][:, :, :kv_len].index_select(0, slots)
         return keys, values
 
+    def view(self, layer: int, rows: int, kv_len: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """The first ``rows`` slots up to ``kv_len``, as views: nothing is copied."""
+        return self.keys[layer][:rows, :, :kv_len], self.values[layer][:rows, :, :kv_len]
+
 
 def build_kv_cache(
     config: AppConfig,

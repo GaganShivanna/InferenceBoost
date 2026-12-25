@@ -1,0 +1,37 @@
+# Rehearsal of m9_kv_profile_8b with Qwen 0.5B, small enough for a T4.
+name: m9_kv_profile_rehearsal
+description: >
+  Eager decode with the KV history copied out of its slots, then attended in place.
+
+seed: 0
+
+# Skip the prefill burst and let lengths spread out before recording. Both
+# scenarios serve the same requests, so they record the same steps.
+schedule:
+  wait_steps: 20
+  warmup_steps: 3
+  active_steps: 16
+
+record_shapes: false
+profile_memory: false
+with_stack: false
+# Exporting a trace has run a T4 session out of memory (see m7_profile_colab).
+export_chrome_trace: false
+top_n: 25
+
+scenarios:
+  - name: gather
+    description: the KV history is copied and grouped heads expanded, every layer, every token
+    engine:
+      name: torch-engine
+      configs: [base, torch]
+    workload: short_colab
+    concurrency: 32
+
+  - name: inplace
+    description: the same steps, reading the KV buffers where they lie
+    engine:
+      name: torch-inplace-kv
+      configs: [base, torch, inplace_kv]
+    workload: short_colab
+    concurrency: 32

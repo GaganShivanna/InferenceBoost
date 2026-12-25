@@ -47,18 +47,31 @@ output does not depend on what else is in the batch. transformers returns a
 ready 4-D mask unchanged, which is what makes this route supported rather
 than a hack. The mask is boolean for SDPA and additive for eager attention.
 FlashAttention-2 cannot take 4-D masks and is rejected up front.
+
+*In-place decode* (``optim.inplace_kv``) drops the gather. Row ``i`` of the batch
+*is* slot ``i``, for every slot up to the highest running one, so the layer can
+attend to a view of the buffers. Slots in that range with nothing to decode ride
+along: each writes one meaningless entry at its own next position, which is
+overwritten before it can ever be read, and its logits are dropped. The
+allocator hands out the lowest free slot, so a busy engine has few of these.
+:mod:`inferboost.engine.decode_attention` avoids the second copy.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
+from contextlib import nullcontext
 from typing import Any, Protocol
 
 import torch
 from transformers import Cache
 
-from inferboost.engine.cuda_graphs import DecodeGraphPool
+from inferboost.engine.cuda_graphs import DecodeGraphPool, row_bucket
+from inferboost.engine.decode_attention import use_grouped_decode
 from inferboost.models.loader import LoadedModel
+
+logger = logging.getLogger(__name__)
 
 
 class KVStore(Protocol):
@@ -98,6 +111,7 @@ class SlotCacheView(Cache):
         kv_len: int,
         past_len: int,
         prefill_lengths: Sequence[int] | None = None,
+        inplace: bool = False,
     ) -> None:
         # No HF layers: all storage is ours. With an empty layer list the base
         # class sizes the mask from the query alone, which is exactly right
@@ -107,6 +121,7 @@ class SlotCacheView(Cache):
         self._slots = slots
         self._positions = positions
         self._kv_len = kv_len
+        self._inplace = inplace
         self._past_len = past_len
         self._prefill_lengths = None if prefill_lengths is None else list(prefill_lengths)
         self._prefill_slot = int(slots[0]) if positions is None else -1
@@ -130,6 +145,12 @@ class SlotCacheView(Cache):
                 )
             return key_states, value_states
         self._kv.write_decode(layer_idx, self._slots, self._positions, key_states, value_states)
+        if self._inplace:
+            kv: Any = self._kv
+            view: tuple[torch.Tensor, torch.Tensor] = kv.view(
+                layer_idx, key_states.shape[0], self._kv_len
+            )
+            return view
         return self._kv.read(layer_idx, self._slots, self._kv_len)
 
     def get_seq_length(self, layer_idx: int = 0) -> int:
@@ -143,7 +164,14 @@ class SlotCacheView(Cache):
 class ModelRunner:
     """Executes prefill and batched decode against the engine's KV cache."""
 
-    def __init__(self, model: LoadedModel, kv_cache: KVStore, *, cuda_graphs: bool = False) -> None:
+    def __init__(
+        self,
+        model: LoadedModel,
+        kv_cache: KVStore,
+        *,
+        cuda_graphs: bool = False,
+        inplace_kv: bool = False,
+    ) -> None:
         self.model = model
         self.kv_cache = kv_cache
         self.device = model.device
@@ -158,6 +186,9 @@ class ModelRunner:
         # Paged gather is a Python loop over block tables; graphs cannot replay it.
         paged = hasattr(kv_cache, "block_size")
         self.cuda_graphs = bool(cuda_graphs and self.device.type == "cuda" and not paged)
+        self.inplace_kv = bool(inplace_kv and not paged and not self.uses_additive_mask)
+        if inplace_kv and not self.inplace_kv:
+            logger.warning("inplace_kv needs the contiguous cache and SDPA attention; ignoring it")
         self._graph_pool: DecodeGraphPool | None = (
             DecodeGraphPool(self) if self.cuda_graphs else None
         )
@@ -218,6 +249,11 @@ class ModelRunner:
         kv_len = max(lengths) + 1
 
         device = self.device
+        if self.inplace_kv:
+            logits = self._decode_inplace(slots, token_ids, kv_len)
+            for s in slots:
+                self.kv_cache.lengths[s] += 1
+            return logits
         slot_t = torch.tensor(list(slots), dtype=torch.long, device=device)
         pos_t = torch.tensor(lengths, dtype=torch.long, device=device)
         input_ids = torch.tensor([[t] for t in token_ids], dtype=torch.long, device=device)
@@ -231,6 +267,34 @@ class ModelRunner:
         for s in slots:
             self.kv_cache.lengths[s] += 1
         return logits
+
+    def _decode_inplace(
+        self, slots: Sequence[int], token_ids: Sequence[int], kv_len: int
+    ) -> torch.Tensor:
+        """Decode rows ``0..max(slots)``, where row ``i`` is slot ``i``."""
+        all_lengths = self.kv_cache.lengths
+        rows = max(slots) + 1
+        if self._graph_pool is not None:
+            rows = row_bucket(rows, len(all_lengths))
+        # A slot this step does not decode still runs, so its write must land
+        # where no live token is: its next position. A full slot has no next
+        # position, but a full sequence has finished and is never read again.
+        last = self.kv_cache.max_model_len - 1
+        tokens = [0] * rows
+        for slot, token in zip(slots, token_ids, strict=True):
+            tokens[slot] = token
+        device = self.device
+        row_t = torch.arange(rows, device=device)
+        pos_t = torch.tensor(
+            [min(n, last) for n in all_lengths[:rows]], dtype=torch.long, device=device
+        )
+        input_ids = torch.tensor(tokens, dtype=torch.long, device=device).unsqueeze(1)
+        mask = self.decode_mask(pos_t, kv_len)
+        if self._graph_pool is not None:
+            logits = self._graph_pool.decode(row_t, pos_t, input_ids, mask, kv_len)
+        else:
+            logits = self.run_decode_forward(row_t, pos_t, input_ids, mask, kv_len)
+        return logits[torch.tensor(list(slots), dtype=torch.long, device=device)]
 
     def decode_mask(self, positions: torch.Tensor, kv_len: int) -> torch.Tensor:
         """``[batch, 1, 1, kv_len]``: each row sees its own history and new token."""
@@ -258,14 +322,23 @@ class ModelRunner:
     ) -> torch.Tensor:
         """One decode forward; static addresses so a CUDA graph can capture it."""
         view = SlotCacheView(
-            self.kv_cache, slots=slot_t, positions=pos_t, kv_len=kv_len, past_len=kv_len - 1
+            self.kv_cache,
+            slots=slot_t,
+            positions=pos_t,
+            kv_len=kv_len,
+            past_len=kv_len - 1,
+            inplace=self.inplace_kv,
         )
-        logits = self._forward(
-            input_ids=input_ids,
-            position_ids=pos_t.unsqueeze(1),
-            attention_mask=mask,
-            past_key_values=view,
+        attention = (
+            use_grouped_decode(self.model.model.config) if self.inplace_kv else nullcontext()
         )
+        with attention:
+            logits = self._forward(
+                input_ids=input_ids,
+                position_ids=pos_t.unsqueeze(1),
+                attention_mask=mask,
+                past_key_values=view,
+            )
         return logits[:, -1]
 
     def prefill_batch(

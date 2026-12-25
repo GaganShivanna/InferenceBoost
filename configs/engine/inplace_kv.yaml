@@ -1,0 +1,5 @@
+# Decode reads the KV cache where it lies: no per-token copy of the running
+# slots, no expansion of grouped key/value heads, and finer length buckets for
+# CUDA graphs. Contiguous cache with SDPA attention only. Layer it on optimized.
+optim:
+  inplace_kv: true

@@ -1,0 +1,29 @@
+# Before and after in-place KV decode on the 8B model, where the profile and the
+# 2.6x gap to vLLM both point at KV copying. Same workload as m9_vllm_a100_8b.
+name: m9_kv_a100_8b
+description: >
+  Our best m9 column, the same plus in-place KV decode, and vLLM at the same limits, on an 8B model.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-optimized
+    configs: [base, torch, optimized, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-inplace-kv
+    configs: [base, torch, optimized, inplace_kv, nemotron_8b]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: vllm-matched
+    configs: [base, vllm, nemotron_8b]
+
+workloads: [mixed_a100]
+
+request_rates: [inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-optimized

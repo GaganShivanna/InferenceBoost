@@ -79,7 +79,7 @@ inferboost generate "Hello" -c tiny --max-tokens 8
 
 | Notebook | GPU | Produces |
 | --- | --- | --- |
-| [`inferboost_vs_vllm.ipynb`](deploy/colab/inferboost_vs_vllm.ipynb) | A100 | the results above; on a T4 it runs a short rehearsal |
+| [`inferboost_vs_vllm.ipynb`](deploy/colab/inferboost_vs_vllm.ipynb) | A100 | the results above, with `SUITE = "optimisations"` in its first cell; on a T4 it runs a short rehearsal |
 | [`inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) | T4 | the HuggingFace baseline and profiles |
 
 Open one in Colab, choose the GPU, then Runtime > Run all, and merge the

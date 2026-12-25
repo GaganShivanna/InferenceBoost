@@ -1,0 +1,41 @@
+# Is KV copying really what the 8B decode step spends its time on? Compare device
+# time in aten::index_select (the gather) and aten::copy_ (the head expansion)
+# with the rest, then with the same steps decoded in place.
+#
+# Eager decode, because a CUDA graph hides the operators inside one launch. The
+# kernels are the same ones the graph replays.
+#   inferboost profile -e m9_kv_profile_8b
+name: m9_kv_profile_8b
+description: >
+  Eager decode with the KV history copied out of its slots, then attended in place.
+
+seed: 0
+
+# Skip the prefill burst and let lengths spread out before recording. Both
+# scenarios serve the same requests, so they record the same steps.
+schedule:
+  wait_steps: 300
+  warmup_steps: 3
+  active_steps: 16
+
+record_shapes: false
+profile_memory: false
+with_stack: false
+top_n: 25
+
+scenarios:
+  - name: gather
+    description: the KV history is copied and grouped heads expanded, every layer, every token
+    engine:
+      name: torch-engine
+      configs: [base, torch, nemotron_8b]
+    workload: mixed_a100
+    concurrency: 32
+
+  - name: inplace
+    description: the same steps, reading the KV buffers where they lie
+    engine:
+      name: torch-inplace-kv
+      configs: [base, torch, inplace_kv, nemotron_8b]
+    workload: mixed_a100
+    concurrency: 32

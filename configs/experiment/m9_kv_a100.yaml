@@ -1,0 +1,30 @@
+# Before and after in-place KV decode on Qwen 0.5B. Same workload and rates as
+# m9_vllm_a100. Both other columns are re-measured here so that every ratio comes
+# from one session on one GPU.
+name: m9_kv_a100
+description: >
+  Our best m9 column, the same plus in-place KV decode, and vLLM at the same limits.
+
+mode: open_loop
+repeats: 3
+seed: 0
+
+engines:
+  - name: torch-optimized
+    configs: [base, torch, optimized]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: torch-inplace-kv
+    configs: [base, torch, optimized, inplace_kv]
+    overrides: {scheduler: {max_queue_size: 2048}}
+  - name: vllm-matched
+    configs: [base, vllm]
+
+workloads: [mixed_a100]
+
+request_rates: [4, inf]
+
+sla:
+  ttft_ms: 1000
+  tpot_ms: 100
+
+baseline_engine: torch-optimized

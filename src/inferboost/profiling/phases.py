@@ -130,9 +130,13 @@ class _ProfiledRunner(ModelRunner):
         phases: PhaseRecorder,
         *,
         cuda_graphs: bool = False,
+        inplace_kv: bool = False,
     ) -> None:
         super().__init__(
-            model, cast(KVStore, _ProfiledKVCache(kv_cache, phases)), cuda_graphs=cuda_graphs
+            model,
+            cast(KVStore, _ProfiledKVCache(kv_cache, phases)),
+            cuda_graphs=cuda_graphs,
+            inplace_kv=inplace_kv,
         )
         self._phases = phases
 
@@ -184,6 +188,7 @@ class ProfiledLLMEngine(LLMEngine):
             cast(KVStore, self.kv_cache),
             self.phases,
             cuda_graphs=False,
+            inplace_kv=config.optim.inplace_kv,
         )
         self.sampler = _ProfiledSampler(self.phases)
 

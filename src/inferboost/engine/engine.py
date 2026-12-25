@@ -62,7 +62,12 @@ class LLMEngine:
                 "cuda_graphs ignored because torch.compile is on "
                 "(reduce-overhead already captures graphs)"
             )
-        self.runner = ModelRunner(model, cast(KVStore, self.kv_cache), cuda_graphs=graphs)
+        self.runner = ModelRunner(
+            model,
+            cast(KVStore, self.kv_cache),
+            cuda_graphs=graphs,
+            inplace_kv=config.optim.inplace_kv,
+        )
         self.sampler = Sampler()
         self.scheduler = Scheduler(config.scheduler, self.kv_cache)
         self.eos_token_ids = frozenset(model.eos_token_ids)

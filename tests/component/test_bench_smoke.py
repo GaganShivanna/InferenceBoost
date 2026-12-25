@@ -38,6 +38,9 @@ class TestExperimentSpec:
             "m5_batching_a100",
             "m5_batching_a100_8b",
             "m9_vllm_a100_8b",
+            "m9_kv_a100",
+            "m9_kv_a100_8b",
+            "m9_kv_rehearsal",
             "m10_trt",
         ):
             assert ExperimentSpec.load(name).name == name

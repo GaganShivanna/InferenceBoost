@@ -47,7 +47,7 @@ therefore not a fair comparison with vLLM.
 ## How to run
 
 Open [`inferboost_vs_vllm.ipynb`](../../deploy/colab/inferboost_vs_vllm.ipynb) on
-an A100 and Run all. On a T4 the same notebook does a small rehearsal instead.
+an A100, set `SUITE = "optimisations"` in the first cell, and Run all. On a T4 the same notebook does a small rehearsal instead.
 vLLM pins its own torch, so the notebook installs both engines in one separate
 environment.
 
@@ -131,6 +131,12 @@ On Qwen the cache is about a tenth of the size per token, and the GPU is still
 idle 39% of the time, so CPU overhead between steps remains part of that gap.
 
 M7 judged the gather too small to fix, on a 0.5B model. The 8B run reopens that.
+
+**In-place KV decode** ([`inplace_kv`](../../configs/engine/inplace_kv.yaml)) is
+built to remove all three: it attends to the cache buffers directly, never expands
+the grouped heads, and rounds graph lengths to 128 rather than a power of two. It
+is off by default and **not yet measured on a GPU**. `SUITE = "kv_cache"` in the
+notebook profiles it and benchmarks it before and after.
 
 ### Quality
 
