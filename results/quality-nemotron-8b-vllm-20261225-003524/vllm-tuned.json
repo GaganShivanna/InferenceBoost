@@ -1,0 +1,56 @@
+{
+  "config": [
+    "base",
+    "vllm",
+    "vllm_tuned",
+    "nemotron_8b"
+  ],
+  "backend": "vllm",
+  "model": "nvidia/Llama-3.1-Nemotron-Nano-8B-v1",
+  "dtype": "bfloat16",
+  "perplexity": 182.6296586642032,
+  "reference_perplexity": 181.79973294729328,
+  "perplexity_delta": 0.004565054653575983,
+  "agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.625,
+    "token_agreement": 0.8754265445402298,
+    "mean_prefix_match": 0.8252963362068965,
+    "num_diverged": 9,
+    "diverged": [
+      "fact-02",
+      "fact-03",
+      "explain-02",
+      "explain-04",
+      "reason-02",
+      "reason-03",
+      "summary-01",
+      "write-03",
+      "long-01"
+    ]
+  },
+  "hf_same_dtype_agreement": {
+    "num_prompts": 24,
+    "exact_match_rate": 0.625,
+    "token_agreement": 0.8181348778735632,
+    "mean_prefix_match": 0.8005567528735632,
+    "num_diverged": 9,
+    "diverged": [
+      "fact-03",
+      "explain-02",
+      "reason-01",
+      "reason-02",
+      "reason-03",
+      "write-03",
+      "chat-01",
+      "chat-02",
+      "long-01"
+    ]
+  },
+  "limits": {
+    "max_agreement_drop": 0.1,
+    "max_perplexity_increase": 0.02
+  },
+  "passed": true,
+  "failures": []
+}
