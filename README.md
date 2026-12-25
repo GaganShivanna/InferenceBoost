@@ -9,16 +9,48 @@ machinery from first principles, measure every change against a fixed baseline,
 and keep the results that went the wrong way alongside the ones that went the
 right way.
 
-## Status
+## Results
 
-Code complete through M10. CUDA-graph decode is an opt-in engine knob;
-custom `.cu` (M11) stays dropped. **Colab T4 M5:** the contiguous PyTorch
-engine is **23.8×** HuggingFace `generate()` at saturation (756 vs 32 tok/s).
-M8 overlay numbers (paged KV, batched prefill, CUDA graphs, INT8) wait on
-`m8_optim_colab`. See [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
+**The question: while the server is busy, what is the GPU doing?** I traced GPU
+activity, power and tokens per second while serving, attacked the bottleneck the
+trace showed, then repeated it on a model with 16x the parameters. vLLM runs the
+same requests as the production reference.
 
-Laptop = correctness. Colab T4 (or SLURM with the whole GPU) = every latency
-and throughput number ([ADR 0001](docs/adr/0001-mps-not-a-benchmark-target.md)).
+NVIDIA A100 40GB, 512 mixed-length requests sent at once, median of 3 runs:
+
+| Engine | Qwen 0.5B: GPU busy | Qwen 0.5B: tok/s | Nemotron 8B: GPU busy | Nemotron 8B: tok/s |
+| --- | ---: | ---: | ---: | ---: |
+| This engine | 33% | 677 | 77% | 504 |
+| + batched prefill | 34% | 702 | 79% | 508 |
+| + CUDA graphs | 58% | 1,678 | 90% | 587 |
+| **+ both** | **61%** | **1,789 (2.64x)** | **91%** | **589 (1.17x)** |
+| vLLM, same limits | 45% | 4,473 | 99% | 1,511 |
+| vLLM, its defaults | 49% | 9,767 | 98% | 2,507 |
+
+![GPU busy, power and tokens per second over time for each engine, Qwen 0.5B on an A100](results/m9_vllm_a100-20261225-005300-fe26e7/gpu_trace.png)
+
+What the runs show:
+
+- **On the small model the GPU was waiting for the CPU.** It was busy a third of
+  the time. CUDA graphs replay a whole decode step with one launch, and account
+  for nearly all of the 2.64x gain. Energy per token fell by a third.
+- **On the 8B model the bottleneck moves.** The GPU is already 77% busy, so
+  removing CPU overhead gains only 1.17x.
+- **A busy GPU is not a fast one.** On Qwen, vLLM is *less* busy than this
+  engine and 2.5x faster. Read "busy" only next to tokens per second.
+- **vLLM wins**, by about 2.5x at the same limits on both models. The leading
+  suspect on the 8B is this engine copying and padding its KV cache on every
+  token ([analysis](docs/benchmarks/m9-vllm.md#why-vllm-is-faster)).
+
+Against HuggingFace `generate()`, which serves one request at a time, the plain
+engine is **21x** faster on both models (A100, 32 requests of 128 in / 128 out),
+and 23.8x on a free Colab T4. That is a different workload from the table above,
+so the ratios do not multiply.
+
+All engines passed the output-quality check on Qwen, as did the two checked on
+Nemotron, and no request failed. Full numbers, method and caveats:
+[`docs/benchmarks/m9-vllm.md`](docs/benchmarks/m9-vllm.md). Status of every
+milestone: [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
 
 ## Layout
 
@@ -45,9 +77,14 @@ inferboost generate "Hello" -c tiny --max-tokens 8
 
 **GPU numbers (the only numbers this repo will quote):**
 
-1. Open [`deploy/colab/inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) on a T4.
-2. Runtime > Run all. Setup: [`deploy/colab/README.md`](deploy/colab/README.md).
-3. Merge the `colab-results/<run_id>` branch it pushes.
+| Notebook | GPU | Produces |
+| --- | --- | --- |
+| [`inferboost_vs_vllm.ipynb`](deploy/colab/inferboost_vs_vllm.ipynb) | A100 | the results above; on a T4 it runs a short rehearsal |
+| [`inferboost_colab.ipynb`](deploy/colab/inferboost_colab.ipynb) | T4 | the HuggingFace baseline and profiles |
+
+Open one in Colab, choose the GPU, then Runtime > Run all, and merge the
+`colab-results/...` branch it pushes. Setup:
+[`deploy/colab/README.md`](deploy/colab/README.md).
 
 On a cluster with exclusive GPU access:
 

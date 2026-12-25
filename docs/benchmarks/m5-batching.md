@@ -1,6 +1,7 @@
 # M5: continuous batching vs. the serialised baseline
 
-Status: **measured on Colab T4** (`m5_batching_colab-20261013-055600-2c6834`).
+Status: **measured on Colab T4** (`m5_batching_colab-20261013-055600-2c6834`) and
+repeated [on an A100](#results-a100) with a second, 8B model.
 
 The engine from M4/M5 (contiguous slot KV cache, FCFS admission, one batched
 decode forward for every running sequence, recompute preemption) against
@@ -77,3 +78,17 @@ request arrives at once; quote **throughput at `inf`**, SLA at **1 req/s**.
 
 This is the PyTorch baseline later M8 columns (paged KV, batched prefill,
 CUDA graphs, INT8) are judged against. Do not mix laptop MPS/CPU timings.
+
+## Results (A100)
+
+A100-SXM4-40GB, bf16, `short_colab`, all requests at once. Median of 3 repeats
+(Qwen) and 2 (Nemotron). 0 failed requests.
+
+| Model | HF `generate()` tok/s | Torch engine tok/s | Ratio | HF GPU busy | Engine GPU busy |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5 0.5B | 36.9 | 778 | **21.1x** | 23% | 27% |
+| Nemotron 8B | 27.1 | 571 | **21.0x** | 47% | 53% |
+
+GPU busy barely moves while throughput rises 21x: batching puts more requests
+into each kernel instead of running more kernels. Raw data:
+[Qwen](../../results/m5_batching_a100-20261225-004510-130608/report.md), [Nemotron](../../results/m5_batching_a100_8b-20261225-020456-9637f2/report.md).
