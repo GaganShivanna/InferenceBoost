@@ -1,0 +1,142 @@
+{
+  "baseline_run_id": null,
+  "config": {
+    "backend": "hf",
+    "cache": {
+      "block_size": 16,
+      "kind": "contiguous",
+      "max_num_blocks": null,
+      "memory_fraction": 0.85
+    },
+    "device": "auto",
+    "model": {
+      "cache_dir": null,
+      "dtype": "auto",
+      "max_model_len": 2048,
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": null,
+      "tokenizer": null,
+      "trust_remote_code": false
+    },
+    "observability": {
+      "gpu_sample_interval_s": 0.5,
+      "log_level": "INFO",
+      "metrics_enabled": true,
+      "trace_enabled": true
+    },
+    "optim": {
+      "attention": "auto",
+      "batched_prefill": false,
+      "compile": false,
+      "compile_dynamic": false,
+      "compile_mode": "default",
+      "cuda_graphs": false,
+      "quantization": "none"
+    },
+    "results_dir": "results",
+    "sampling": {
+      "max_tokens": 128,
+      "repetition_penalty": 1.0,
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": 0,
+      "top_p": 1.0
+    },
+    "scheduler": {
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 32,
+      "max_queue_size": 512,
+      "policy": "fcfs",
+      "preemption": "recompute",
+      "watermark": 0.01
+    },
+    "seed": 0,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "request_timeout_s": 300.0
+    },
+    "vllm": {
+      "tuned": false
+    }
+  },
+  "created_at": "2026-12-25T00:52:48.797225+00:00",
+  "extra": {
+    "experiment": {
+      "baseline_engine": "hf-baseline",
+      "baseline_run_id": null,
+      "concurrency": [
+        1
+      ],
+      "description": "Continuous batching against serialised HuggingFace generate() on an A100, at saturating load on the workload used for the T4 result.\n",
+      "engines": [
+        {
+          "configs": [
+            "base",
+            "hf_baseline"
+          ],
+          "name": "hf-baseline",
+          "optional": false,
+          "overrides": {}
+        },
+        {
+          "configs": [
+            "base",
+            "torch"
+          ],
+          "name": "torch-engine",
+          "optional": false,
+          "overrides": {}
+        }
+      ],
+      "mode": "open_loop",
+      "name": "m5_batching_a100",
+      "repeats": 3,
+      "request_rates": [
+        Infinity
+      ],
+      "seed": 0,
+      "sla": {
+        "tpot_ms": 100.0,
+        "ttft_ms": 1000.0
+      },
+      "workloads": [
+        "short_colab"
+      ]
+    },
+    "num_cells": 6,
+    "process_per_engine": true,
+    "skipped_engines": []
+  },
+  "git": {
+    "branch": "colab-results/vllm-20261225-003524",
+    "describe": "8f4390a",
+    "dirty": false,
+    "sha": "8f4390a559c74a871d18a7d5fd60060d1164c571"
+  },
+  "hardware": {
+    "compute_capability": "8.0",
+    "cpu_count": 12,
+    "cuda_version": "13.2",
+    "device_kind": "cuda",
+    "device_name": "NVIDIA A100-SXM4-40GB",
+    "driver_version": "13.2",
+    "hostname": "d3b88a87b122",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "total_memory_bytes": 42405855232
+  },
+  "label": "m5_batching_a100",
+  "notes": "Continuous batching against serialised HuggingFace generate() on an A100, at saturating load on the workload used for the T4 result.\n",
+  "packages": {
+    "accelerate": "1.16.0",
+    "numpy": "2.4.6",
+    "tensorrt-llm": null,
+    "tokenizers": "0.23.3",
+    "torch": "2.14.0+cu132",
+    "transformers": "5.25.1",
+    "vllm": "0.35.0"
+  },
+  "python_version": "3.12.3",
+  "resolved_dtype": "bfloat16",
+  "run_id": "m5_batching_a100-20261225-004510-130608"
+}
