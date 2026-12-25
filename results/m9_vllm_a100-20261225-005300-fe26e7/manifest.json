@@ -1,0 +1,199 @@
+{
+  "baseline_run_id": null,
+  "config": {
+    "backend": "torch",
+    "cache": {
+      "block_size": 16,
+      "kind": "contiguous",
+      "max_num_blocks": null,
+      "memory_fraction": 0.85
+    },
+    "device": "auto",
+    "model": {
+      "cache_dir": null,
+      "dtype": "auto",
+      "max_model_len": 2048,
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": null,
+      "tokenizer": null,
+      "trust_remote_code": false
+    },
+    "observability": {
+      "gpu_sample_interval_s": 0.5,
+      "log_level": "INFO",
+      "metrics_enabled": true,
+      "trace_enabled": true
+    },
+    "optim": {
+      "attention": "auto",
+      "batched_prefill": false,
+      "compile": false,
+      "compile_dynamic": false,
+      "compile_mode": "default",
+      "cuda_graphs": false,
+      "quantization": "none"
+    },
+    "results_dir": "results",
+    "sampling": {
+      "max_tokens": 128,
+      "repetition_penalty": 1.0,
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": 0,
+      "top_p": 1.0
+    },
+    "scheduler": {
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 32,
+      "max_queue_size": 2048,
+      "policy": "fcfs",
+      "preemption": "recompute",
+      "watermark": 0.01
+    },
+    "seed": 0,
+    "server": {
+      "host": "127.0.0.1",
+      "port": 8000,
+      "request_timeout_s": 300.0
+    },
+    "vllm": {
+      "tuned": false
+    }
+  },
+  "created_at": "2026-12-25T01:57:31.483393+00:00",
+  "extra": {
+    "experiment": {
+      "baseline_engine": "torch-engine",
+      "baseline_run_id": null,
+      "concurrency": [
+        1
+      ],
+      "description": "Our engine, each optimisation alone, both together, and vLLM as the reference. GPU utilisation, power and token rate are traced for every cell.\n",
+      "engines": [
+        {
+          "configs": [
+            "base",
+            "torch"
+          ],
+          "name": "torch-engine",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "batched_prefill"
+          ],
+          "name": "torch-batched-prefill",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "cuda_graphs"
+          ],
+          "name": "torch-cuda-graphs",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "torch",
+            "optimized"
+          ],
+          "name": "torch-optimized",
+          "optional": false,
+          "overrides": {
+            "scheduler": {
+              "max_queue_size": 2048
+            }
+          }
+        },
+        {
+          "configs": [
+            "base",
+            "vllm"
+          ],
+          "name": "vllm-matched",
+          "optional": false,
+          "overrides": {}
+        },
+        {
+          "configs": [
+            "base",
+            "vllm",
+            "vllm_tuned"
+          ],
+          "name": "vllm-tuned",
+          "optional": false,
+          "overrides": {}
+        }
+      ],
+      "mode": "open_loop",
+      "name": "m9_vllm_a100",
+      "repeats": 3,
+      "request_rates": [
+        4.0,
+        Infinity
+      ],
+      "seed": 0,
+      "sla": {
+        "tpot_ms": 100.0,
+        "ttft_ms": 1000.0
+      },
+      "workloads": [
+        "mixed_a100"
+      ]
+    },
+    "num_cells": 36,
+    "process_per_engine": true,
+    "skipped_engines": []
+  },
+  "git": {
+    "branch": "colab-results/vllm-20261225-003524",
+    "describe": "2c4da58",
+    "dirty": false,
+    "sha": "2c4da58435969b83e1e3261af5859abaa7db27d3"
+  },
+  "hardware": {
+    "compute_capability": "8.0",
+    "cpu_count": 12,
+    "cuda_version": "13.2",
+    "device_kind": "cuda",
+    "device_name": "NVIDIA A100-SXM4-40GB",
+    "driver_version": "13.2",
+    "hostname": "d3b88a87b122",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "total_memory_bytes": 42405855232
+  },
+  "label": "m9_vllm_a100",
+  "notes": "Our engine, each optimisation alone, both together, and vLLM as the reference. GPU utilisation, power and token rate are traced for every cell.\n",
+  "packages": {
+    "accelerate": "1.16.0",
+    "numpy": "2.4.6",
+    "tensorrt-llm": null,
+    "tokenizers": "0.23.3",
+    "torch": "2.14.0+cu132",
+    "transformers": "5.25.1",
+    "vllm": "0.35.0"
+  },
+  "python_version": "3.12.3",
+  "resolved_dtype": "bfloat16",
+  "run_id": "m9_vllm_a100-20261225-005300-fe26e7"
+}
