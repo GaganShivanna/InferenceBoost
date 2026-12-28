@@ -9,6 +9,79 @@ machinery from first principles, measure every change against a fixed baseline,
 and keep the results that went the wrong way alongside the ones that went the
 right way.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    client["Client"]
+    harness["Benchmark harness<br/>bench/"]
+
+    subgraph service["API service: FastAPI"]
+        routes["/v1/generate<br/>JSON or SSE stream"]
+        admission["Admission control<br/>429 when the queue is full"]
+        metrics["/metrics"]
+    end
+
+    protocol{{"InferenceBackend protocol"}}
+
+    subgraph engine["This engine: PyTorch"]
+        loop["AsyncLLMEngine<br/>step loop in a worker thread"]
+        scheduler["Scheduler<br/>continuous batching, FCFS"]
+        runner["Model runner<br/>prefill and batched decode"]
+        cache[("KV cache<br/>contiguous or paged")]
+        sampler["Sampler"]
+    end
+
+    subgraph others["Reference engines"]
+        hf["HuggingFace<br/>generate()"]
+        vllm["vLLM"]
+        trt["TensorRT-LLM<br/>optional"]
+    end
+
+    monitoring["Prometheus and Grafana"]
+
+    client --> routes --> admission --> protocol
+    harness -->|"in process"| protocol
+    protocol --> loop
+    protocol --> hf & vllm & trt
+    loop --> scheduler --> runner --> sampler
+    scheduler <-->|"allocate and free slots"| cache
+    runner <-->|"read and write keys, values"| cache
+    sampler -->|"tokens"| loop
+    routes -.->|"latency and token counts"| metrics
+    metrics -->|"scraped by"| monitoring
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef ref fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class loop,scheduler,runner,cache,sampler own
+    class hf,vllm,trt ref
+```
+
+Blue is the engine built here. Every engine sits behind the same protocol, so the
+harness drives them all with the same requests. The model's layers come from
+HuggingFace; the scheduling, batching, KV storage and sampling do not.
+
+### One engine step
+
+The batch is re-planned for every token, so a new request joins as soon as a slot
+frees up instead of waiting for the whole batch to finish.
+
+```mermaid
+flowchart LR
+    aborts["Drop cancelled<br/>requests"] --> room{"Room for one more<br/>token each?"}
+    room -->|"yes"| admit["Admit waiting requests<br/>in arrival order"]
+    room -->|"no"| preempt["Preempt the youngest,<br/>recompute it later"]
+    admit --> prefill["Prefill<br/>new requests"]
+    prefill --> decode["Decode all other running<br/>requests in one pass"]
+    preempt --> decode
+    decode --> sample["Sample one token<br/>per request"]
+    sample --> finish["Stream tokens, free<br/>finished slots"]
+    finish -->|"next step"| aborts
+```
+
+Preemption only happens with the paged cache. A contiguous slot always has room
+up to the context limit.
+
 ## Results
 
 **The question: while the server is busy, what is the GPU doing?** I traced GPU
@@ -40,7 +113,9 @@ What the runs show:
   engine and 2.5x faster. Read "busy" only next to tokens per second.
 - **vLLM wins**, by about 2.5x at the same limits on both models. The leading
   suspect on the 8B is this engine copying and padding its KV cache on every
-  token ([analysis](docs/benchmarks/m9-vllm.md#why-vllm-is-faster)).
+  token ([analysis](docs/benchmarks/m9-vllm.md#why-vllm-is-faster)). An
+  [in-place KV decode](configs/engine/inplace_kv.yaml) that avoids those copies is
+  built, but off by default and not yet measured on a GPU.
 
 Against HuggingFace `generate()`, which serves one request at a time, the plain
 engine is **21x** faster on both models (A100, 32 requests of 128 in / 128 out),
@@ -65,6 +140,19 @@ milestone: [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
 | `deploy/` | Docker, Prometheus/Grafana, Triton, SLURM, Colab |
 
 ## Reproduce
+
+Every benchmark leaves a trail from its configuration to its report:
+
+```mermaid
+flowchart LR
+    configs["configs/<br/>engines, workloads, loads"] --> runner["bench.runner<br/>warm up, then repeat"]
+    runner --> manifest["manifest.json<br/>hardware and git state"]
+    runner --> raw["requests.jsonl<br/>every request"]
+    runner --> summary["summary.json<br/>one entry per repeat"]
+    runner --> trace["gpu_trace.jsonl<br/>GPU busy and power"]
+    manifest & summary --> report["report.md"]
+    trace --> plot["gpu_trace.png"]
+```
 
 **Correctness (laptop):**
 
