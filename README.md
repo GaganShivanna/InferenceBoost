@@ -9,6 +9,61 @@ machinery from first principles, measure every change against a fixed baseline,
 and keep the results that went the wrong way alongside the ones that went the
 right way.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    client["Client"] --> api["FastAPI service<br/>JSON or SSE streaming<br/>429 when the queue is full"]
+    harness["Benchmark harness"]
+    api -.->|"/metrics"| monitoring["Prometheus<br/>and Grafana"]
+    api --> protocol{{"InferenceBackend<br/>protocol"}}
+    harness --> protocol
+    protocol --> refs["Reference engines<br/>HuggingFace, vLLM,<br/>TensorRT-LLM (optional)"]
+    protocol --> loop
+
+    subgraph engine["This engine"]
+        loop["Step loop<br/>in a worker thread"] --> scheduler["Scheduler<br/>continuous batching"]
+        scheduler --> runner["Model runner<br/>prefill and batched decode"]
+        runner --> sampler["Sampler<br/>next tokens"]
+        scheduler <-->|"slots"| cache[("KV cache<br/>contiguous or paged")]
+        runner <-->|"keys, values"| cache
+    end
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef other fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class loop,scheduler,runner,cache,sampler own
+    class client,api,harness,monitoring,protocol,refs other
+    style engine fill:transparent,stroke:#2563eb
+```
+
+Blue is the engine built here. Every engine sits behind the same protocol, so the
+harness drives them all with the same requests. The model's layers come from
+HuggingFace; the scheduling, batching, KV storage and sampling do not.
+
+### One engine step
+
+The batch is re-planned for every token, so a new request joins as soon as a slot
+frees up instead of waiting for the whole batch to finish.
+
+```mermaid
+flowchart TB
+    aborts["Drop cancelled requests"] --> room{"Room for one<br/>more token each?"}
+    room -->|"yes"| admit["Admit waiting requests<br/>in arrival order"]
+    room -->|"no"| preempt["Preempt the youngest,<br/>recompute it later"]
+    admit --> prefill["Prefill the new requests"]
+    prefill --> decode["Decode all other running<br/>requests in one pass"]
+    preempt --> decode
+    decode --> sample["Sample one token per request"]
+    sample --> finish["Stream tokens,<br/>free finished slots"]
+    finish -->|"next step"| aborts
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    class aborts,room,admit,preempt,prefill,decode,sample,finish own
+```
+
+Preemption only happens with the paged cache. A contiguous slot always has room
+up to the context limit.
+
 ## Results
 
 **The question: while the server is busy, what is the GPU doing?** I traced GPU
@@ -40,7 +95,9 @@ What the runs show:
   engine and 2.5x faster. Read "busy" only next to tokens per second.
 - **vLLM wins**, by about 2.5x at the same limits on both models. The leading
   suspect on the 8B is this engine copying and padding its KV cache on every
-  token ([analysis](docs/benchmarks/m9-vllm.md#why-vllm-is-faster)).
+  token ([analysis](docs/benchmarks/m9-vllm.md#why-vllm-is-faster)). An
+  [in-place KV decode](configs/engine/inplace_kv.yaml) that avoids those copies is
+  built, but off by default and not yet measured on a GPU.
 
 Against HuggingFace `generate()`, which serves one request at a time, the plain
 engine is **21x** faster on both models (A100, 32 requests of 128 in / 128 out),
@@ -65,6 +122,25 @@ milestone: [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
 | `deploy/` | Docker, Prometheus/Grafana, Triton, SLURM, Colab |
 
 ## Reproduce
+
+Every benchmark leaves a trail from its configuration to its report:
+
+```mermaid
+flowchart TB
+    configs["configs/<br/>engines, workloads, loads"] --> runner["bench.runner<br/>warm up, then repeat"]
+    runner --> trace["gpu_trace.jsonl<br/>GPU busy, power"]
+    runner --> manifest["manifest.json<br/>hardware, git state"]
+    runner --> summary["summary.json<br/>one entry per repeat"]
+    runner --> raw["requests.jsonl<br/>every request"]
+    manifest --> report["report.md"]
+    summary --> report
+    trace --> plot["gpu_trace.png"]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef file fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class runner step
+    class configs,raw,manifest,summary,trace,report,plot file
+```
 
 **Correctness (laptop):**
 
