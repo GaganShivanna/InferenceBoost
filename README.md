@@ -128,10 +128,10 @@ Every benchmark leaves a trail from its configuration to its report:
 ```mermaid
 flowchart TB
     configs["configs/<br/>engines, workloads, loads"] --> runner["bench.runner<br/>warm up, then repeat"]
-    runner --> raw["requests.jsonl<br/>every request"]
+    runner --> trace["gpu_trace.jsonl<br/>GPU busy, power"]
     runner --> manifest["manifest.json<br/>hardware, git state"]
     runner --> summary["summary.json<br/>one entry per repeat"]
-    runner --> trace["gpu_trace.jsonl<br/>GPU busy, power"]
+    runner --> raw["requests.jsonl<br/>every request"]
     manifest --> report["report.md"]
     summary --> report
     trace --> plot["gpu_trace.png"]
