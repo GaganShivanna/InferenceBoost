@@ -13,48 +13,27 @@ right way.
 
 ```mermaid
 flowchart TB
-    client["Client"]
-    harness["Benchmark harness<br/>bench/"]
-
-    subgraph service["API service: FastAPI"]
-        routes["/v1/generate<br/>JSON or SSE stream"]
-        admission["Admission control<br/>429 when the queue is full"]
-        metrics["/metrics"]
-    end
-
-    protocol{{"InferenceBackend protocol"}}
-
-    subgraph engine["This engine: PyTorch"]
-        loop["AsyncLLMEngine<br/>step loop in a worker thread"]
-        scheduler["Scheduler<br/>continuous batching, FCFS"]
-        runner["Model runner<br/>prefill and batched decode"]
-        cache[("KV cache<br/>contiguous or paged")]
-        sampler["Sampler"]
-    end
-
-    subgraph others["Reference engines"]
-        hf["HuggingFace<br/>generate()"]
-        vllm["vLLM"]
-        trt["TensorRT-LLM<br/>optional"]
-    end
-
-    monitoring["Prometheus and Grafana"]
-
-    client --> routes --> admission --> protocol
-    harness -->|"in process"| protocol
+    client["Client"] --> api["FastAPI service<br/>JSON or SSE streaming<br/>429 when the queue is full"]
+    harness["Benchmark harness"]
+    api -.->|"/metrics"| monitoring["Prometheus<br/>and Grafana"]
+    api --> protocol{{"InferenceBackend<br/>protocol"}}
+    harness --> protocol
+    protocol --> refs["Reference engines<br/>HuggingFace, vLLM,<br/>TensorRT-LLM (optional)"]
     protocol --> loop
-    protocol --> hf & vllm & trt
-    loop --> scheduler --> runner --> sampler
-    scheduler <-->|"allocate and free slots"| cache
-    runner <-->|"read and write keys, values"| cache
-    sampler -->|"tokens"| loop
-    routes -.->|"latency and token counts"| metrics
-    metrics -->|"scraped by"| monitoring
+
+    subgraph engine["This engine"]
+        loop["Step loop<br/>in a worker thread"] --> scheduler["Scheduler<br/>continuous batching"]
+        scheduler --> runner["Model runner<br/>prefill and batched decode"]
+        runner --> sampler["Sampler<br/>next tokens"]
+        scheduler <-->|"slots"| cache[("KV cache<br/>contiguous or paged")]
+        runner <-->|"keys, values"| cache
+    end
 
     classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
-    classDef ref fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef other fill:#f1f5f9,stroke:#64748b,color:#0f172a
     class loop,scheduler,runner,cache,sampler own
-    class hf,vllm,trt ref
+    class client,api,harness,monitoring,protocol,refs other
+    style engine fill:transparent,stroke:#2563eb
 ```
 
 Blue is the engine built here. Every engine sits behind the same protocol, so the
@@ -67,16 +46,19 @@ The batch is re-planned for every token, so a new request joins as soon as a slo
 frees up instead of waiting for the whole batch to finish.
 
 ```mermaid
-flowchart LR
-    aborts["Drop cancelled<br/>requests"] --> room{"Room for one more<br/>token each?"}
+flowchart TB
+    aborts["Drop cancelled requests"] --> room{"Room for one<br/>more token each?"}
     room -->|"yes"| admit["Admit waiting requests<br/>in arrival order"]
     room -->|"no"| preempt["Preempt the youngest,<br/>recompute it later"]
-    admit --> prefill["Prefill<br/>new requests"]
+    admit --> prefill["Prefill the new requests"]
     prefill --> decode["Decode all other running<br/>requests in one pass"]
     preempt --> decode
-    decode --> sample["Sample one token<br/>per request"]
-    sample --> finish["Stream tokens, free<br/>finished slots"]
+    decode --> sample["Sample one token per request"]
+    sample --> finish["Stream tokens,<br/>free finished slots"]
     finish -->|"next step"| aborts
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    class aborts,room,admit,preempt,prefill,decode,sample,finish own
 ```
 
 Preemption only happens with the paged cache. A contiguous slot always has room
@@ -144,14 +126,20 @@ milestone: [`docs/benchmarks/report.md`](docs/benchmarks/report.md).
 Every benchmark leaves a trail from its configuration to its report:
 
 ```mermaid
-flowchart LR
+flowchart TB
     configs["configs/<br/>engines, workloads, loads"] --> runner["bench.runner<br/>warm up, then repeat"]
-    runner --> manifest["manifest.json<br/>hardware and git state"]
     runner --> raw["requests.jsonl<br/>every request"]
+    runner --> manifest["manifest.json<br/>hardware, git state"]
     runner --> summary["summary.json<br/>one entry per repeat"]
-    runner --> trace["gpu_trace.jsonl<br/>GPU busy and power"]
-    manifest & summary --> report["report.md"]
+    runner --> trace["gpu_trace.jsonl<br/>GPU busy, power"]
+    manifest --> report["report.md"]
+    summary --> report
     trace --> plot["gpu_trace.png"]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef file fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class runner step
+    class configs,raw,manifest,summary,trace,report,plot file
 ```
 
 **Correctness (laptop):**
